@@ -1,0 +1,17 @@
+node_modules/
+.next/
+dist/
+out/
+.expo/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+*.log
+.env
+.env.local
+.env.*.local
+.DS_Store
+sw.js
+*.tsbuildinfo
+.data/
