@@ -209,7 +209,7 @@ describe('bigger question banks', () => {
   });
 
   it('Rabbit and Gun swaps the two hands on every step', () => {
-    for (let level of [1, 8, 20]) {
+    for (const level of [1, 8, 20]) {
       const round = handSwitch.createRound(level, makeRng('h'), 0);
       expect(round.steps.length).toBeGreaterThanOrEqual(2);
       for (let i = 1; i < round.steps.length; i++) {
