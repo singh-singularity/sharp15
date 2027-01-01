@@ -56,31 +56,20 @@ with another code", and click Load.
 Without `NEXT_PUBLIC_SHEET_URL`, Settings shows "Online backup is off in this
 copy." The app still works and saves in the browser.
 
-## Part 3: Put the app online on GitHub Pages
+## Part 3: Connect the Sheet to the live site (GitHub Pages)
 
-The project folder is not a git repo yet. From `sharp15`:
+The repo `singh-singularity/sharp15` is already online, with Pages set to
+build from GitHub Actions. The site address is
+`https://singh-singularity.github.io/sharp15/`.
 
-```
-git init -b main
-git add .
-git commit -m "Sharp15 prototype"
-git remote add origin https://github.com/singh-singularity/sharp15.git
-git push -u origin main
-```
-
-(Make the empty repo `sharp15` on GitHub first, or use another name. The
-site address follows the repo name.)
-
-Then on GitHub, in the repo:
-
-1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-2. **Settings → Secrets and variables → Actions → Variables → New repository
-   variable.** Name: `NEXT_PUBLIC_SHEET_URL`. Value: your `/exec` URL.
-3. Push to `main`, or open **Actions → Deploy web to GitHub Pages → Run
-   workflow**.
-4. Wait for the deploy job. The site is at
-   `https://<user>.github.io/<repo>/` (for example
-   `https://singh-singularity.github.io/sharp15/`).
+1. On GitHub, open the repo, then **Settings → Secrets and variables →
+   Actions → Variables → New repository variable**.
+2. Name: `NEXT_PUBLIC_SHEET_URL`. Value: your `/exec` URL. Click **Add
+   variable**.
+3. Open **Actions → Deploy web to GitHub Pages → Run workflow → Run
+   workflow** on `main`.
+4. Wait for the deploy job to finish. The build reads the variable and bakes
+   the URL into the site.
 
 The workflow builds with base path `/<repo>`. If you later add a custom
 domain, remove the `NEXT_PUBLIC_BASE_PATH` line in
