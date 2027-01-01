@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  POINTS_PER_CORRECT,
   SkillLadders,
   createRng,
   makeTrialEvent,
   presetFor,
+  questionPoints,
   type GameDefinition,
   type GameEvent,
   type Result,
   type Rng,
 } from '@sharp15/core';
-import { KindFeedback, domainLabel, type KnownDomain } from '@sharp15/ui/web';
+import { KindFeedback, colors, domainLabel, type KnownDomain } from '@sharp15/ui/web';
 import { useApp } from '@/components/AppContext';
 import { RoundView, type RoundResult } from './RoundView';
 
@@ -21,6 +23,8 @@ export interface PlayStepProps {
   startLevels: number | Readonly<Record<string, number>>;
   seed: string;
   onAttempt: (result: Result, events: GameEvent[]) => void;
+  /** Called after each question with the points it earned (0 for a miss). */
+  onPoints?: (points: number) => void;
 }
 
 interface RunState {
@@ -38,7 +42,7 @@ const clock = () => (typeof performance !== 'undefined' ? performance.now() : Da
  * row go up a level in that area (a fast correct answer counts double); two
  * misses in a row go down.
  */
-export function PlayStep({ game, startLevels, seed, onAttempt }: PlayStepProps) {
+export function PlayStep({ game, startLevels, seed, onAttempt, onPoints }: PlayStepProps) {
   const { tr, speak, speaking, locale } = useApp();
   const total = game.rounds;
   const speakingRef = useRef(speaking);
@@ -54,6 +58,8 @@ export function PlayStep({ game, startLevels, seed, onAttempt }: PlayStepProps) 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onAttemptRef = useRef(onAttempt);
   onAttemptRef.current = onAttempt;
+  const onPointsRef = useRef(onPoints);
+  onPointsRef.current = onPoints;
 
   if (!rngRef.current) rngRef.current = createRng(seed);
   if (!laddersRef.current) laddersRef.current = new SkillLadders(startLevels, 4, game.ladder);
@@ -67,6 +73,8 @@ export function PlayStep({ game, startLevels, seed, onAttempt }: PlayStepProps) 
   });
   const [feedback, setFeedback] = useState<'correct' | 'retry' | null>(null);
   const [leveledUp, setLeveledUp] = useState(false);
+  const [earnedPoints, setEarnedPoints] = useState(0);
+  const [lastPoints, setLastPoints] = useState(0);
 
   useEffect(
     () => () => {
@@ -92,6 +100,10 @@ export function PlayStep({ game, startLevels, seed, onAttempt }: PlayStepProps) 
         ...(mix ? { mixDomain: run.domain, mixGame: mix.gameId } : {}),
       };
       eventsRef.current.push(makeTrialEvent(result.correct, t, result.reactionMs, extra));
+      const earnedNow = questionPoints({ correct: result.correct, fast });
+      setLastPoints(earnedNow);
+      setEarnedPoints((prev) => prev + earnedNow);
+      if (earnedNow > 0) onPointsRef.current?.(earnedNow);
       setFeedback(result.correct ? 'correct' : 'retry');
       speak(
         result.correct
@@ -150,6 +162,9 @@ export function PlayStep({ game, startLevels, seed, onAttempt }: PlayStepProps) 
                 : 'zoneStretch',
           )}
         </span>
+        <span className="s15-chip" data-testid="round-points">
+          ⚡ {earnedPoints}
+        </span>
       </div>
       <div
         className="s15-progress"
@@ -163,6 +178,35 @@ export function PlayStep({ game, startLevels, seed, onAttempt }: PlayStepProps) 
         <div
           className="s15-progress-fill"
           style={{ width: `${(Math.min(total, run.trial + (feedback ? 1 : 0)) / total) * 100}%` }}
+        />
+      </div>
+      <div className="s15-row" style={{ justifyContent: 'space-between', marginBottom: 4 }}>
+        <span className="s15-muted" style={{ fontSize: 18, fontWeight: 700 }}>
+          ⚡ {tr('energy')}
+        </span>
+        {feedback && lastPoints > 0 ? (
+          <span
+            data-testid="points-earned"
+            style={{ fontSize: 20, fontWeight: 800, color: colors.success }}
+          >
+            {tr('pointsEarned', { n: lastPoints })}
+          </span>
+        ) : null}
+      </div>
+      <div
+        className="s15-energy"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total * POINTS_PER_CORRECT}
+        aria-valuenow={Math.min(total * POINTS_PER_CORRECT, earnedPoints)}
+        aria-label={tr('energy')}
+        data-testid="energy-bar"
+      >
+        <div
+          className="s15-energy-fill"
+          style={{
+            width: `${Math.min(100, (earnedPoints / Math.max(1, total * POINTS_PER_CORRECT)) * 100)}%`,
+          }}
         />
       </div>
       {!feedback && run.round?.mix ? (

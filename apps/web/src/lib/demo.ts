@@ -29,6 +29,11 @@ export function buildDemoWeek(now = new Date()): { attempts: AttemptRecord[]; se
     const date = new Date(now);
     date.setDate(date.getDate() - day);
     date.setHours(8, 30, 0, 0);
+    // In the early morning, today's sample time would be in the future. Pull it back
+    // so the sample week always counts a session for today.
+    if (day === 0 && date.getTime() + 12 * 60_000 > now.getTime()) {
+      date.setTime(now.getTime() - 30 * 60_000);
+    }
     const progress = (6 - day) / 6;
     const step = { warmup: 0, games: 0, dual: 0 };
     const steps: SessionRecord['plan']['steps'] = [

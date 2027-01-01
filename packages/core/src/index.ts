@@ -10,6 +10,8 @@ export * from './reports';
 export * from './session';
 export * from './registry';
 export * from './hearing/din';
+export * from './hearing/words';
+export * from './points';
 export * from './games/util';
 export * from './games/speed';
 export * from './games/memory';

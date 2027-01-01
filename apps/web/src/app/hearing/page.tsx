@@ -9,9 +9,10 @@ import {
   createRng,
   dinSnrForTrial,
   evaluateDin,
-  generateDigits,
+  generateListenQuestion,
   type DinOutcome,
   type DinTrial,
+  type ListenQuestion,
   type Rng,
 } from '@sharp15/core';
 import {
@@ -38,8 +39,10 @@ function HearingInner() {
   const [quietRoom, setQuietRoom] = useState(false);
   const [trials, setTrials] = useState<DinTrial[]>([]);
   const [index, setIndex] = useState(0);
-  const [digits, setDigits] = useState<number[]>(() => generateDigits(createRng('din-pre')));
-  const [entry, setEntry] = useState<number[]>([]);
+  const [question, setQuestion] = useState<ListenQuestion>(() =>
+    generateListenQuestion(createRng('din-pre'), 1),
+  );
+  const [entry, setEntry] = useState('');
   const [played, setPlayed] = useState(false);
   const [feedback, setFeedback] = useState<'correct' | 'retry' | null>(null);
   const [outcome, setOutcome] = useState<DinOutcome | null>(null);
@@ -78,8 +81,8 @@ function HearingInner() {
     rngRef.current = createRng(`din-${Date.now()}`);
     setTrials([]);
     setIndex(0);
-    setDigits(generateDigits(rngRef.current));
-    setEntry([]);
+    setQuestion(generateListenQuestion(rngRef.current, 1));
+    setEntry('');
     setPlayed(false);
     setFeedback(null);
     setOutcome(null);
@@ -97,39 +100,41 @@ function HearingInner() {
     setPhase('trial');
   };
 
-  const playDigits = () => {
+  const playQuestion = () => {
     const snr = dinSnrForTrial(index, trials);
     unlockAudio();
     stopNoise();
     noiseRef.current = startNoise(noiseGainForSnr(snr));
     setPlayed(true);
-    const spoken = digits.join(', ');
-    // Speak over the noise. The small delay lets the noise start first.
-    window.setTimeout(() => speak(spoken), 500);
+    // Speak the question over the noise. The small delay lets the noise start first.
+    window.setTimeout(() => speak(question.spoken[locale]), 500);
     noiseTimerRef.current = setTimeout(() => {
       noiseRef.current?.stop();
       noiseRef.current = null;
-    }, 6500);
+    }, 7500);
   };
 
-  const tapDigit = (n: number) => {
+  const pressDigit = (n: number) => {
     if (feedback || !played) return;
-    const next = [...entry, n];
-    if (next.length < DIN_CONFIG.digitsPerTriplet) {
-      setEntry(next);
-      return;
-    }
-    setEntry(next);
+    setEntry((prev) => {
+      if (prev.length >= 2) return prev;
+      if (prev === '' || prev === '0') return String(n);
+      return prev + String(n);
+    });
+  };
+
+  const submitAnswer = () => {
+    if (feedback || !played || entry === '') return;
     const snr = dinSnrForTrial(index, trials);
-    const correct = next.join('') === digits.join('');
-    setTrials((prev) => [...prev, { snrDb: snr, correct, heard: next.join('') }]);
+    const correct = Number(entry) === question.answer;
+    setTrials((prev) => [...prev, { snrDb: snr, correct, heard: entry }]);
     setFeedback(correct ? 'correct' : 'retry');
     stopNoise();
   };
 
   const nextTrial = () => {
     setFeedback(null);
-    setEntry([]);
+    setEntry('');
     setPlayed(false);
     const nextIndex = index + 1;
     if (nextIndex >= DIN_CONFIG.triplets) {
@@ -146,7 +151,8 @@ function HearingInner() {
       return;
     }
     setIndex(nextIndex);
-    setDigits(generateDigits(rngRef.current ?? createRng(`din-${Date.now()}`)));
+    setQuestion(generateListenQuestion(rngRef.current ?? createRng(`din-${Date.now()}`), 1));
+    setEntry('');
   };
 
   return (
@@ -248,7 +254,7 @@ function HearingInner() {
                 {!played ? (
                   <BigButton
                     label={tr('playDigits')}
-                    onClick={playDigits}
+                    onClick={playQuestion}
                     fullWidth
                     testId="din-play"
                     icon={<span aria-hidden="true">🔊</span>}
@@ -261,7 +267,7 @@ function HearingInner() {
                         <BigButton
                           label={tr('hearingReplay')}
                           variant="secondary"
-                          onClick={playDigits}
+                          onClick={playQuestion}
                           fullWidth
                           testId="din-replay"
                           icon={<span aria-hidden="true">🔊</span>}
@@ -275,14 +281,18 @@ function HearingInner() {
                         textAlign: 'center',
                         fontSize: 52,
                         fontWeight: 800,
-                        letterSpacing: 12,
+                        letterSpacing: 4,
                         color: colors.teal,
                         minHeight: 72,
                       }}
                     >
-                      {[0, 1, 2]
-                        .map((i) => (entry[i] === undefined ? '·' : String(entry[i])))
-                        .join(' ')}
+                      {entry === '' ? (
+                        <span style={{ color: colors.inkSoft, fontSize: 26 }}>
+                          {tr('typeAnswer')}
+                        </span>
+                      ) : (
+                        entry
+                      )}
                     </div>
                     <div
                       style={{
@@ -296,18 +306,28 @@ function HearingInner() {
                           key={n}
                           label={String(n)}
                           variant="secondary"
-                          onClick={() => tapDigit(n)}
-                          disabled={entry.length >= DIN_CONFIG.digitsPerTriplet}
+                          onClick={() => pressDigit(n)}
+                          disabled={entry.length >= 2}
                           testId={`digit-${n}`}
                           style={{ minWidth: 0, padding: '8px 0', fontSize: 30 }}
                         />
                       ))}
                     </div>
-                    <div style={{ textAlign: 'center', marginTop: 8 }}>
+                    <div style={{ marginTop: 10 }}>
+                      <BigButton
+                        label={tr('numbersCheck')}
+                        onClick={submitAnswer}
+                        disabled={entry === ''}
+                        fullWidth
+                        testId="din-check"
+                        style={{ fontSize: 26, minHeight: 72 }}
+                      />
+                    </div>
+                    <div style={{ textAlign: 'center', marginTop: 4 }}>
                       <button
                         type="button"
                         className="s15-skip"
-                        onClick={() => setEntry([])}
+                        onClick={() => setEntry('')}
                         data-testid="hearing-clear"
                       >
                         {tr('hearingClear')}

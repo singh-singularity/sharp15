@@ -163,6 +163,23 @@ input:focus-visible,
   transition: width 420ms ease;
 }
 
+/* Energy bar: fills a little with every right answer. No loss on a miss. */
+.s15-energy {
+  height: 18px;
+  border-radius: 999px;
+  background: #fff3cf;
+  border: 1px solid #ead9a4;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.s15-energy-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f0b429, #6e4700);
+  transition: width 420ms ease;
+}
+
 .s15-celebrate {
   animation: s15-grow 420ms ease-out;
 }
@@ -225,6 +242,7 @@ input:focus-visible,
     animation: none;
   }
   .s15-progress-fill,
+  .s15-energy-fill,
   .s15-skill-fill {
     transition: none;
   }

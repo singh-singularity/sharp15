@@ -17,7 +17,7 @@ import { colourWord, findTheFruit, oddOneOut } from './attention';
 import { bazaarMaths, mentalMaths, sortByRule } from './logic';
 import { mirrorImage, routeRecall } from './spatial';
 import { readAndRecall, wordJumble } from './language';
-import { soundMatch, whichToneFirst } from './hearing';
+import { listenAnswer, soundMatch, whichToneFirst } from './hearing';
 import {
   answerWithFingers,
   handSwitch,
@@ -96,6 +96,7 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
   {
     domain: 'hearing',
     slots: [
+      { game: listenAnswer, questions: 2 },
       { game: whichToneFirst, questions: 2 },
       { game: soundMatch, questions: 2 },
     ],
@@ -226,9 +227,11 @@ export function recommendPicks(
   return { thinking, cameras };
 }
 
-export const LEVEL_CHECK_TRIALS = 5;
+export const LEVEL_CHECK_TRIALS = 3;
 /** Every skill area starts here on the first session. */
 export const LEVEL_CHECK_START = 7;
+/** Hand-shape camera rounds in the first session, so it shows the camera too. */
+export const LEVEL_CHECK_CAMERA_ROUNDS = 4;
 
 /**
  * The first-ever session: five questions for each thinking skill area. Each
@@ -243,17 +246,40 @@ const LEVEL_CHECK_SLOTS: readonly MixSlot[] = [
   { game: findTheFruit, questions: LEVEL_CHECK_TRIALS },
   { game: whatComesNext, questions: LEVEL_CHECK_TRIALS },
   { game: routeRecall, questions: LEVEL_CHECK_TRIALS },
-  { game: whichToneFirst, questions: LEVEL_CHECK_TRIALS },
+  { game: listenAnswer, questions: LEVEL_CHECK_TRIALS },
 ];
 
-/** Level check rounds take turns across the skill areas, five rounds each. */
+/** Hand-only camera exercises for the first session (no standing needed). */
+const LEVEL_CHECK_CAMERA_SLOTS: readonly MixSlot[] = [
+  { game: mirrorThePose, questions: 1 },
+  { game: traceShape, questions: 1 },
+  { game: handSwitch, questions: 1 },
+  { game: thumbTouches, questions: 1 },
+];
+
+/**
+ * Level check rounds take turns across the eight thinking skill areas, three
+ * questions each. One hand camera round comes in after every six thinking
+ * rounds, so the first session also shows the hand games.
+ */
 function levelCheckSchedule(): MixRoundSpec[] {
-  const out: MixRoundSpec[] = [];
+  const thinking: MixRoundSpec[] = [];
   for (let q = 0; q < LEVEL_CHECK_TRIALS; q++) {
     for (const slot of LEVEL_CHECK_SLOTS) {
-      out.push({ game: slot.game, innerTrial: slot.trial ?? q });
+      thinking.push({ game: slot.game, innerTrial: slot.trial ?? q });
     }
   }
+  const out: MixRoundSpec[] = [];
+  const every = Math.floor(thinking.length / LEVEL_CHECK_CAMERA_ROUNDS);
+  let camera = 0;
+  thinking.forEach((spec, i) => {
+    out.push(spec);
+    if ((i + 1) % every === 0 && camera < LEVEL_CHECK_CAMERA_ROUNDS) {
+      const slot = LEVEL_CHECK_CAMERA_SLOTS[camera]!;
+      out.push({ game: slot.game, innerTrial: slot.trial ?? 0 });
+      camera += 1;
+    }
+  });
   return out;
 }
 
@@ -391,11 +417,11 @@ export const dailyMix: GameDefinition<any> = makeDailyMix(0);
 export const levelCheck: GameDefinition<any> = scoredMix({
   id: 'level-check',
   schedule: levelCheckSchedule(),
-  inputs: ['touch', 'voice', 'audio'],
+  inputs: ['touch', 'voice', 'audio', 'camera'],
   ladder: { upStreak: 1, downStreak: 1, fastBonus: 1, upStep: 2, downStep: 1, min: 1, max: 20 },
   title: loc('Find your level', 'अपना स्तर जानिए'),
   instructions: loc(
-    'Your first session is a little longer. You get five questions for each skill. Each one gets harder when you do well. This finds a good level for you, so tomorrow’s session fits you. Take your time. Stop if anything hurts.',
-    'आपका पहला सत्र थोड़ा लंबा है। हर कौशल के लिए पाँच सवाल मिलेंगे। अच्छा करने पर सवाल कठिन होते जाएँगे। इससे आपके लिए सही स्तर तय होगा, ताकि कल का सत्र आपके लायक हो। आराम से कीजिए। कहीं दर्द हो तो रुक जाइए।',
+    'Your first session finds your level. You get three questions for each skill and a few hand shapes on camera. Each one gets harder when you do well, so tomorrow’s session fits you. Take your time. Stop if anything hurts.',
+    'आपका पहला सत्र आपका स्तर तय करता है। हर कौशल के लिए तीन सवाल और कैमरे पर कुछ हाथ की मुद्राएँ मिलेंगी। अच्छा करने पर सवाल कठिन होते जाएँगे, ताकि कल का सत्र आपके लायक हो। आराम से कीजिए। कहीं दर्द हो तो रुक जाइए।',
   ),
 });

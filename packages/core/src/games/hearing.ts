@@ -3,6 +3,7 @@ import { loc } from '../types';
 import type { GameDefinition, Localized, Rng } from '../types';
 import { makeChoice, option } from './util';
 import type { ChoiceRound } from '../types';
+import { generateListenQuestion } from '../hearing/words';
 
 export interface ToneRound {
   kind: 'tones';
@@ -118,6 +119,44 @@ export const soundMatch: GameDefinition<SoundPatternRound> = {
       prompt: loc('Which tune did you hear first?', 'पहले कौन-सी धुन सुनाई दी थी?'),
       playLabel: loc('Play', 'बजाइए'),
       promptInstruction: loc('Listen to this tune.', 'यह धुन सुनिए।'),
+    };
+  },
+  score: (events, meta) => scoreTrials(events, meta.level, { preset: presetFor(meta.level) }),
+};
+
+export interface ListenAnswerRound {
+  kind: 'listen-answer';
+  /** The question to speak. It stays audio-only so the player really listens. */
+  spoken: Localized;
+  answer: number;
+  prompt: Localized;
+  playLabel: Localized;
+}
+
+/**
+ * A short spoken number question (for example “five and three, what is the
+ * sum?”). The player listens and types the answer. Nothing is shown from the
+ * question text, so this is a listening game, not a reading game.
+ */
+export const listenAnswer: GameDefinition<ListenAnswerRound> = {
+  id: 'listen-answer',
+  domain: 'hearing',
+  inputs: ['audio', 'touch'],
+  levels: [1, 20],
+  rounds: 6,
+  title: loc('Listen and Answer', 'सुनिए और जवाब दीजिए'),
+  instructions: loc(
+    'A short question is spoken. Listen well and type the answer. You can play the question again.',
+    'एक छोटा सवाल बोला जाएगा। ध्यान से सुनिए और जवाब टाइप कीजिए। आप सवाल फिर बजा सकते हैं।',
+  ),
+  createRound(level, rng) {
+    const q = generateListenQuestion(rng, level);
+    return {
+      kind: 'listen-answer',
+      spoken: q.spoken,
+      answer: q.answer,
+      prompt: loc('Listen. Then type the answer.', 'सुनिए। फिर जवाब टाइप कीजिए।'),
+      playLabel: loc('Play the question', 'सवाल बजाइए'),
     };
   },
   score: (events, meta) => scoreTrials(events, meta.level, { preset: presetFor(meta.level) }),

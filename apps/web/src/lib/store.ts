@@ -24,6 +24,8 @@ export interface AppState {
   hearingChecks: HearingCheckRecord[];
   invites: Invite[];
   pendingSync: PendingSync[];
+  /** Points earned for right answers. A miss never takes points away. */
+  points: number;
 }
 
 const KEY = 'sharp15.v1';
@@ -37,6 +39,7 @@ export function emptyState(): AppState {
     hearingChecks: [],
     invites: [],
     pendingSync: [],
+    points: 0,
   };
 }
 

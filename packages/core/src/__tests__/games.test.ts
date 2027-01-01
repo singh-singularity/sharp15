@@ -121,6 +121,15 @@ function validateRound(gameId: string, round: any): void {
       expect(new Set(keys).size).toBe(3);
       break;
     }
+    case 'listen-answer': {
+      expect(Number.isInteger(round.answer)).toBe(true);
+      expect(round.answer).toBeGreaterThanOrEqual(0);
+      expect(round.answer).toBeLessThanOrEqual(20);
+      nonEmpty(round.spoken);
+      nonEmpty(round.prompt);
+      expect(round.spoken.en).not.toBe(round.spoken.hi);
+      break;
+    }
     case 'camera': {
       expect(['open', 'fist', 'pinch', 'point', 'peace']).toContain(round.pose);
       expect(typeof round.safety).toBe('boolean');

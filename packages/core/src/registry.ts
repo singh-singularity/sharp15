@@ -5,7 +5,7 @@ import { oddOneOut, colourWord, findTheFruit } from './games/attention';
 import { bazaarMaths, mentalMaths, sortByRule } from './games/logic';
 import { mirrorImage, routeRecall } from './games/spatial';
 import { nameItAloud, wordChain, categoryFluency, readAndRecall, wordJumble } from './games/language';
-import { whichToneFirst, soundMatch } from './games/hearing';
+import { whichToneFirst, soundMatch, listenAnswer } from './games/hearing';
 import {
   warmUp,
   mirrorThePose,
@@ -54,6 +54,7 @@ export const ALL_GAMES: readonly GameDefinition<any>[] = [
   // hearing
   whichToneFirst,
   soundMatch,
+  listenAnswer,
   // motor
   warmUp,
   mirrorThePose,

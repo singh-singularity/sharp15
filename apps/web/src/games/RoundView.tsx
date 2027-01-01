@@ -1430,6 +1430,139 @@ function SoundPatternView({ round, onResult }: ViewProps) {
   );
 }
 
+/* ------------------------------ listen and answer --------------------------- */
+
+function ListenAnswerView({ round, onResult }: ViewProps) {
+  const { locale, tr, speak } = useRoundCtx();
+  const [value, setValue] = useState('');
+  const [played, setPlayed] = useState(false);
+  const startRef = useRef(now());
+  const spend = useDone();
+  const spokeRef = useRef(false);
+
+  useEffect(() => {
+    if (spokeRef.current) return;
+    spokeRef.current = true;
+    speak(round.prompt[locale]);
+  }, [locale, round, speak]);
+
+  const playQuestion = () => {
+    speak(round.spoken[locale]);
+    setPlayed(true);
+    startRef.current = now();
+  };
+
+  const press = useCallback((digit: string) => {
+    setValue((v) => {
+      if (v.length >= 2) return v;
+      if (v === '' || v === '0') return digit;
+      return v + digit;
+    });
+  }, []);
+
+  const check = useCallback(() => {
+    if (value === '') return;
+    if (!spend()) return;
+    onResult({
+      correct: Number(value) === round.answer,
+      reactionMs: Math.round(now() - startRef.current),
+      extra: { answer: round.answer, given: Number(value), listened: true },
+    });
+  }, [onResult, round.answer, spend, value]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key >= '0' && e.key <= '9') press(e.key);
+      else if (e.key === 'Backspace') setValue((v) => v.slice(0, -1));
+      else if (e.key === 'Enter' && value !== '') check();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [check, press, value]);
+
+  const keyStyle = { minHeight: 68, fontSize: 30, padding: '8px 4px' };
+  const pad = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+  return (
+    <div data-testid="round" data-kind="listen-answer">
+      <p style={{ fontSize: 26, fontWeight: 700 }}>{round.prompt[locale]}</p>
+      <BigButton
+        label={round.playLabel[locale]}
+        icon={<span aria-hidden="true">🔊</span>}
+        onClick={playQuestion}
+        fullWidth
+        testId="listen-play"
+        style={{ marginTop: 8 }}
+      />
+      {played ? (
+        <div style={{ marginTop: 14 }}>
+          <div
+            data-testid="listen-entry"
+            aria-live="polite"
+            style={{
+              minHeight: 76,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 46,
+              fontWeight: 900,
+              color: colors.teal,
+              background: colors.surface,
+              border: `${layout.borderWidth}px solid ${colors.border}`,
+              borderRadius: layout.radius,
+              marginBottom: 12,
+              padding: '4px 12px',
+            }}
+          >
+            {value === '' ? (
+              <span style={{ color: colors.inkSoft, fontSize: 26 }}>{tr('typeAnswer')}</span>
+            ) : (
+              value
+            )}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+            {pad.map((digit) => (
+              <BigButton
+                key={digit}
+                label={digit}
+                variant="secondary"
+                onClick={() => press(digit)}
+                testId={`listen-num-${digit}`}
+                style={keyStyle}
+              />
+            ))}
+            <BigButton
+              label={tr('numbersClear')}
+              variant="secondary"
+              onClick={() => setValue('')}
+              testId="listen-clear"
+              style={{ ...keyStyle, fontSize: 22 }}
+            />
+            <BigButton
+              label="0"
+              variant="secondary"
+              onClick={() => press('0')}
+              testId="listen-num-0"
+              style={keyStyle}
+            />
+            <BigButton
+              label={tr('numbersCheck')}
+              onClick={check}
+              disabled={value === ''}
+              testId="listen-check"
+              style={{ ...keyStyle, fontSize: 22 }}
+            />
+          </div>
+        </div>
+      ) : (
+        <p className="s15-muted" style={{ fontSize: 22, marginTop: 12 }}>
+          🎧 {round.playLabel[locale]}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /* --------------------------------- typed number ----------------------------- */
 
 function NumberView({ round, onResult }: ViewProps) {
@@ -2339,6 +2472,8 @@ export function RoundView({
       return <TonesView {...props} />;
     case 'sound-pattern':
       return <SoundPatternView {...props} />;
+    case 'listen-answer':
+      return <ListenAnswerView {...props} />;
     case 'camera':
       return <CameraView {...props} />;
     case 'fingers':

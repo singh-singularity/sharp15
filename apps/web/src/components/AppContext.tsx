@@ -56,6 +56,8 @@ interface AppContextValue {
   addAttempts: (attempts: AttemptRecord[]) => void;
   saveSession: (session: SessionRecord) => void;
   addHearingCheck: (check: HearingCheckRecord) => void;
+  /** Add points earned for right answers. Never negative. */
+  addPoints: (points: number) => void;
   createInvite: () => Invite;
   replaceState: (next: AppState) => void;
   seedDemo: () => void;
@@ -265,6 +267,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             { id: uid('sync'), endpoint: 'hearing', payload: check },
           ],
         })),
+      addPoints: (points) => {
+        if (!Number.isFinite(points) || points <= 0) return;
+        mutate((prev) => ({ ...prev, points: (prev.points ?? 0) + points }));
+      },
       createInvite: () => {
         const code = Array.from({ length: 6 }, () =>
           'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt(Math.floor(Math.random() * 32)),

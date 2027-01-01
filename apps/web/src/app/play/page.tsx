@@ -152,6 +152,11 @@ function HomeInner() {
           <span className="s15-chip" data-testid="daily-goal">
             {doneToday ? `✓ ${tr('dailyGoalDone')}` : `🎯 ${tr('dailyGoal')}`}
           </span>
+          {state.points > 0 ? (
+            <span className="s15-chip" data-testid="total-points">
+              ⚡ {tr('pointsTotal', { n: state.points })}
+            </span>
+          ) : null}
           <span className="s15-chip">🗓️ {rhythmLabel}</span>
         </div>
       </Card>

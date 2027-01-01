@@ -48,6 +48,7 @@ export function SessionPlayer() {
     speak,
     stopSpeaking,
     addAttempts,
+    addPoints,
     saveSession,
   } = useApp();
 
@@ -55,6 +56,7 @@ export function SessionPlayer() {
   const [stepIndex, setStepIndex] = useState(0);
   const [phase, setPhase] = useState<'intro' | 'play'>('intro');
   const [localAttempts, setLocalAttempts] = useState<AttemptRecord[]>([]);
+  const [sessionPoints, setSessionPoints] = useState(0);
   const planRef = useRef<SessionPlan | null>(null);
   const sessionRef = useRef<SessionRecord | null>(null);
   const spokenKeyRef = useRef('');
@@ -241,6 +243,15 @@ export function SessionPlayer() {
     [addAttempts, saveSession, stepIndex],
   );
 
+  const handlePoints = useCallback(
+    (points: number) => {
+      if (points <= 0) return;
+      setSessionPoints((prev) => prev + points);
+      addPoints(points);
+    },
+    [addPoints],
+  );
+
   const stopEarly = useCallback(() => {
     stopSpeaking();
     const s = sessionRef.current;
@@ -270,6 +281,11 @@ export function SessionPlayer() {
             <span className="s15-chip" data-testid="session-step">
               {isRecap ? tr('recap') : tr('game')}
             </span>
+            {sessionPoints > 0 ? (
+              <span className="s15-chip" data-testid="session-points">
+                ⚡ {tr('sessionPoints', { n: sessionPoints })}
+              </span>
+            ) : null}
           </div>
           {!isRecap ? (
             <BigButton
@@ -322,6 +338,15 @@ export function SessionPlayer() {
                 >
                   ✓ {tr('dailyGoalDone')}
                 </span>
+                {sessionPoints > 0 ? (
+                  <span
+                    data-testid="recap-points"
+                    className="s15-chip"
+                    style={{ background: 'rgba(255, 255, 255, 0.18)', color: '#ffffff' }}
+                  >
+                    ⚡ {tr('sessionPoints', { n: sessionPoints })}
+                  </span>
+                ) : null}
                 {nextFocus ? (
                   <span
                     data-testid="next-focus"
@@ -448,6 +473,7 @@ export function SessionPlayer() {
               startLevels={startLevels}
               seed={`${plan.id}-${stepIndex}-${step.gameId}`}
               onAttempt={handleAttempt}
+              onPoints={handlePoints}
             />
           </Card>
         ) : null}

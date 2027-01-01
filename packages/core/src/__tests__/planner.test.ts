@@ -7,6 +7,7 @@ import {
   SLOT_GAMES,
   buildSessionPlan,
   DAILY_MIX_DOMAINS,
+  LEVEL_CHECK_CAMERA_ROUNDS,
   LEVEL_CHECK_TRIALS,
   dailyMix,
   dailyMixSchedule,
@@ -143,17 +144,17 @@ describe('session planner', () => {
     expect(gamesToday.size).toBeGreaterThan(4);
   });
 
-  it('gives a new player the level check first: five questions per thinking skill area', () => {
+  it('gives a new player the level check first: three questions per skill area and four hand rounds', () => {
     const plan = buildSessionPlan({ now: NOW, rng: createRng(42), attempts: [] });
     expect(plan.steps.map((s) => s.kind)).toEqual(['game', 'recap']);
     expect(plan.steps[0]!.gameId).toBe('level-check');
     expect(plan.steps[0]!.rounds).toBe(levelCheck.rounds);
-    expect(levelCheck.rounds).toBe(8 * LEVEL_CHECK_TRIALS);
+    expect(levelCheck.rounds).toBe(8 * LEVEL_CHECK_TRIALS + LEVEL_CHECK_CAMERA_ROUNDS);
     expect(GAME_BY_ID.get('level-check')).toBeDefined();
     expect(SLOT_GAMES.some((g) => g.id === 'level-check')).toBe(false);
   });
 
-  it('the level check asks each of eight skill areas five times, in turn, with mix metadata', () => {
+  it('the level check asks each of eight skill areas three times and adds four hand camera rounds', () => {
     const rng = createRng('check');
     const counts: Record<string, number> = {};
     const played: string[] = [];
@@ -168,9 +169,11 @@ describe('session planner', () => {
       played.push(domain);
     }
     expect(Object.keys(counts).sort()).toEqual(
-      ['attention', 'hearing', 'language', 'logic', 'memory', 'pattern', 'speed', 'spatial'].sort(),
+      ['attention', 'hearing', 'language', 'logic', 'memory', 'motor', 'pattern', 'speed', 'spatial'].sort(),
     );
-    for (const count of Object.values(counts)) expect(count).toBe(LEVEL_CHECK_TRIALS);
+    for (const [domain, count] of Object.entries(counts)) {
+      expect(count).toBe(domain === 'motor' ? LEVEL_CHECK_CAMERA_ROUNDS : LEVEL_CHECK_TRIALS);
+    }
     // Entries take turns, so neighbours always come from different skill areas.
     for (let i = 1; i < played.length; i++) expect(played[i]).not.toBe(played[i - 1]);
   });
