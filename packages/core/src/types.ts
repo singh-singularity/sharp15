@@ -168,6 +168,8 @@ export interface SessionRecord {
   completedAt: string | null;
   plan: SessionPlan;
   attemptIds: string[];
+  /** Points earned for right answers in this session (optional for old records). */
+  points?: number;
 }
 
 export interface HearingCheckRecord {

@@ -7,7 +7,10 @@ import {
   compositeScore,
   currentStreak,
   dailySeries,
+  localDateKey,
+  rangeStart,
   vectorSummary,
+  type AttemptRecord,
   type RangeKey,
 } from '@sharp15/core';
 import {
@@ -43,6 +46,22 @@ function dayLabel(dateKey: string, range: RangeKey, locale: Locale): string {
   return `${date.getDate()}/${date.getMonth() + 1}`;
 }
 
+interface ProgressRow {
+  dateKey: string;
+  games: number;
+  rightPct: number;
+  points: number;
+}
+
+function formatDay(dateKey: string, locale: Locale): string {
+  const date = new Date(`${dateKey}T12:00:00`);
+  return date.toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
 function HistoryInner() {
   const ok = useRequireProfile();
   const { state, locale, tr } = useApp();
@@ -62,6 +81,70 @@ function HistoryInner() {
     value: point.score,
   }));
   const hasAny = state.attempts.length > 0;
+
+  // Readable day-by-day table, newest day first, for the selected range.
+  const progressRows = useMemo<ProgressRow[]>(() => {
+    const start = rangeStart(range, now);
+    const days = new Map<string, { attempts: AttemptRecord[]; points: number }>();
+    const dayOf = (iso: string): string | null => {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return null;
+      if (start && date < start) return null;
+      return localDateKey(date);
+    };
+    for (const attempt of state.attempts) {
+      const key = dayOf(attempt.completedAt);
+      if (!key) continue;
+      const day = days.get(key) ?? { attempts: [], points: 0 };
+      day.attempts.push(attempt);
+      days.set(key, day);
+    }
+    for (const session of state.sessions) {
+      if (!session.completedAt) continue;
+      const key = dayOf(session.completedAt);
+      if (!key) continue;
+      const day = days.get(key) ?? { attempts: [], points: 0 };
+      day.points += session.points ?? 0;
+      days.set(key, day);
+    }
+    return [...days.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([dateKey, day]) => ({
+        dateKey,
+        games: day.attempts.length,
+        rightPct:
+          day.attempts.length > 0
+            ? Math.round(
+                (day.attempts.reduce((sum, a) => sum + Math.max(0, Math.min(1, a.accuracy)), 0) /
+                  day.attempts.length) *
+                  100,
+              )
+            : 0,
+        points: day.points,
+      }));
+  }, [state.attempts, state.sessions, range, now]);
+
+  const downloadTable = () => {
+    const header = [tr('colDay'), tr('colGames'), tr('colRight'), tr('colPoints')];
+    const lines = progressRows.map((row) => [
+      row.dateKey,
+      String(row.games),
+      `${row.rightPct}%`,
+      String(row.points),
+    ]);
+    const csv = [header, ...lines]
+      .map((cells) => cells.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))
+      .join('\r\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `sharp15-progress-${localDateKey(new Date())}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   if (!ok) {
     return (
@@ -176,6 +259,79 @@ function HistoryInner() {
                   </li>
                 ))}
               </ul>
+            </Card>
+
+            <Card testId="progress-table-card" style={{ marginBottom: layout.spacing.md }}>
+              <h2 style={{ fontSize: 26 }}>{tr('progressTable')}</h2>
+              {progressRows.length === 0 ? (
+                <p className="s15-muted" style={{ marginBottom: 0 }}>
+                  {tr('noHistory')}
+                </p>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table
+                    data-testid="progress-table"
+                    style={{ width: '100%', borderCollapse: 'collapse', fontSize: 22 }}
+                  >
+                    <thead>
+                      <tr>
+                        {(['colDay', 'colGames', 'colRight', 'colPoints'] as const).map((key) => (
+                          <th
+                            key={key}
+                            scope="col"
+                            style={{
+                              textAlign: key === 'colDay' ? 'left' : 'right',
+                              padding: '8px 6px',
+                              borderBottom: `2px solid ${colors.border}`,
+                              color: colors.inkSoft,
+                              fontWeight: 700,
+                              fontSize: 20,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {tr(key)}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {progressRows.map((row) => (
+                        <tr key={row.dateKey} data-testid={`progress-row-${row.dateKey}`}>
+                          <td style={{ padding: '10px 6px', borderBottom: `2px solid ${colors.border}` }}>
+                            {formatDay(row.dateKey, locale)}
+                          </td>
+                          <td style={{ padding: '10px 6px', borderBottom: `2px solid ${colors.border}`, textAlign: 'right' }}>
+                            {row.games}
+                          </td>
+                          <td style={{ padding: '10px 6px', borderBottom: `2px solid ${colors.border}`, textAlign: 'right' }}>
+                            {row.games > 0 ? `${row.rightPct}%` : '—'}
+                          </td>
+                          <td
+                            style={{
+                              padding: '10px 6px',
+                              borderBottom: `2px solid ${colors.border}`,
+                              textAlign: 'right',
+                              fontWeight: 700,
+                              color: colors.teal,
+                            }}
+                          >
+                            ⚡ {row.points}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div style={{ marginTop: 14 }}>
+                <BigButton
+                  label={tr('downloadTable')}
+                  variant="secondary"
+                  onClick={downloadTable}
+                  testId="download-table"
+                  disabled={progressRows.length === 0}
+                />
+              </div>
             </Card>
           </>
         )}

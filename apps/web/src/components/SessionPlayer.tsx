@@ -248,8 +248,14 @@ export function SessionPlayer() {
       if (points <= 0) return;
       setSessionPoints((prev) => prev + points);
       addPoints(points);
+      const s = sessionRef.current;
+      if (s) {
+        const nextSession: SessionRecord = { ...s, points: (s.points ?? 0) + points };
+        sessionRef.current = nextSession;
+        saveSession(nextSession);
+      }
     },
-    [addPoints],
+    [addPoints, saveSession],
   );
 
   const stopEarly = useCallback(() => {
