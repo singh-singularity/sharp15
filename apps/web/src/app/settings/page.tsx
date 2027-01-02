@@ -13,6 +13,7 @@ import {
 } from '@sharp15/ui/web';
 import { AppProvider, useApp } from '@/components/AppContext';
 import { AppHeader, Page, useRequireProfile } from '@/components/AppHeader';
+import { GoogleAccount } from '@/components/GoogleAccount';
 import { backupAvailable } from '@/lib/remote';
 
 const TEXT_SIZES: Array<{ value: number; key: StringKey; sample: number }> = [
@@ -24,7 +25,7 @@ const TEXT_SIZES: Array<{ value: number; key: StringKey; sample: number }> = [
 function SettingsInner() {
   const ok = useRequireProfile();
   const router = useRouter();
-  const { state, locale, tr, updateProfile, downloadExport, resetAll, deviceCode, backupStatus, restoreFromCode } =
+  const { state, locale, tr, updateProfile, downloadExport, resetAll, deviceCode, backupStatus, restoreFromCode, authAvailable } =
     useApp();
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -138,6 +139,17 @@ function SettingsInner() {
               ✓ {tr('saved')}
             </p>
           ) : null}
+        </Card>
+
+        <Card style={{ marginBottom: layout.spacing.md }}>
+          <h2 style={{ fontSize: 26 }}>{tr('accountTitle')}</h2>
+          {authAvailable ? (
+            <GoogleAccount showHint testIdPrefix="settings-google" />
+          ) : (
+            <p className="s15-muted" style={{ fontSize: 20, marginBottom: 0 }}>
+              {tr('googleOff')}
+            </p>
+          )}
         </Card>
 
         <Card style={{ marginBottom: layout.spacing.md }}>

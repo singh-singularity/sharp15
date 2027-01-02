@@ -241,6 +241,16 @@ export const en = {
   backupLoadInvalid: 'Enter the 8-letter code.',
   backupLoadError: 'Could not reach the server. Try again.',
 
+  accountTitle: 'Google account',
+  googleHint: 'Optional. Keep your progress in your Google account and open it on any phone.',
+  googleSignIn: 'Sign in with Google',
+  googleSignOut: 'Sign out',
+  googleSignedIn: 'Signed in as {email}',
+  cloudSaving: 'Saving to your Google account…',
+  cloudSaved: 'Saved to your Google account',
+  cloudError: 'Could not reach your Google account. Your data is safe on this device.',
+  googleOff: 'Google sign-in is off in this copy. Your data is saved on this device.',
+
   hearingTitle: 'Hearing check',
   hearingIntro:
     'Every month, a short check of how well you hear a simple spoken question in background noise. Use headphones in a quiet room. This is a screening, not a diagnosis.',
@@ -543,6 +553,16 @@ export const hi: Record<StringKey, string> = {
   backupLoadInvalid: '8 अक्षरों का कोड डालिए।',
   backupLoadError: 'सर्वर से संपर्क नहीं हुआ। फिर कोशिश कीजिए।',
   backupOff: 'इस कॉपी में ऑनलाइन बैकअप बंद है। आपका डेटा इसी डिवाइस पर सेव है।',
+
+  accountTitle: 'Google खाता',
+  googleHint: 'ज़रूरी नहीं। अपनी प्रगति Google खाते में रखिए और किसी भी फ़ोन पर खोलिए।',
+  googleSignIn: 'Google से साइन इन कीजिए',
+  googleSignOut: 'साइन आउट कीजिए',
+  googleSignedIn: '{email} से साइन इन हैं',
+  cloudSaving: 'आपके Google खाते में सेव हो रहा है…',
+  cloudSaved: 'आपके Google खाते में सेव है',
+  cloudError: 'आपके Google खाते से संपर्क नहीं हुआ। आपका डेटा इस डिवाइस पर सुरक्षित है।',
+  googleOff: 'इस कॉपी में Google साइन-इन बंद है। आपका डेटा इसी डिवाइस पर सेव है।',
 
   hearingTitle: 'सुनने की जाँच',
   hearingIntro:

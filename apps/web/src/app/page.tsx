@@ -7,6 +7,7 @@ import {
   layout,
 } from '@sharp15/ui/web';
 import { AppProvider, useApp } from '@/components/AppContext';
+import { GoogleAccount } from '@/components/GoogleAccount';
 
 const FEATURES = [
   { title: 'feature1Title', body: 'feature1Body', icon: '⏱️' },
@@ -90,6 +91,7 @@ function LandingInner() {
           >
             {tr('landingCaregiver')}
           </Link>
+          <GoogleAccount testIdPrefix="landing-google" />
         </div>
       </section>
 

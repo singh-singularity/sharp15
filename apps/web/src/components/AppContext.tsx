@@ -38,6 +38,18 @@ import {
   setDeviceCode,
   setLocalUpdatedAt,
 } from '@/lib/remote';
+import { withBasePath } from '@/lib/basePath';
+import {
+  cloudAvailable,
+  currentUser,
+  deleteCloudState,
+  getSupabase,
+  loadCloudState,
+  saveCloudState,
+  signInWithGoogle as startGoogleSignIn,
+  signOutCloud,
+  type CloudUser,
+} from '@/lib/cloud';
 
 export type BackupStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type RestoreResult = 'ok' | 'not-found' | 'invalid' | 'error';
@@ -67,6 +79,14 @@ interface AppContextValue {
   deviceCode: string;
   backupStatus: BackupStatus;
   restoreFromCode: (raw: string) => Promise<RestoreResult>;
+  /** True when Supabase sign-in values are set at build time. */
+  authAvailable: boolean;
+  /** The signed-in Google user, or null. */
+  authUser: CloudUser | null;
+  /** Backup status of the Google account row. */
+  cloudStatus: BackupStatus;
+  signInGoogle: () => void;
+  signOutGoogle: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -82,6 +102,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const hydratedRef = useRef(false);
   /** True once this device has ever had real data, so a reset still clears the server copy. */
   const hadProgressRef = useRef(false);
+  const [authUser, setAuthUser] = useState<CloudUser | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<BackupStatus>('idle');
+  /** True after the Sheet check finishes, so Google sync starts from one settled state. */
+  const [sheetChecked, setSheetChecked] = useState(false);
+  /** False until the account row has been read and merged, so early writes cannot overwrite it. */
+  const cloudHydratedRef = useRef(false);
+  /** Set by "Delete all my data" so the next empty state is not uploaded again. */
+  const cloudSkipRef = useRef(false);
 
   useEffect(() => {
     const local = loadState();
@@ -91,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDeviceCodeState(code);
     if (!code || !backupAvailable) {
       hydratedRef.current = true;
+      setSheetChecked(true);
       return;
     }
     const initialLocalAt = getLocalUpdatedAt();
@@ -122,7 +151,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else if (remote) {
         setBackupStatus('saved');
       }
-    })();
+    })().finally(() => {
+      if (!controller.signal.aborted) setSheetChecked(true);
+    });
     return () => controller.abort();
   }, []);
 
@@ -147,6 +178,97 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 600);
     return () => clearTimeout(timer);
   }, [state, ready, deviceCode]);
+
+  // Google sign-in state (optional). Without Supabase values this stays null.
+  useEffect(() => {
+    if (!cloudAvailable) return;
+    let cancelled = false;
+    void (async () => {
+      const u = await currentUser();
+      if (!cancelled) setAuthUser(u);
+    })();
+    const sb = getSupabase();
+    const sub = sb?.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        cloudHydratedRef.current = false;
+        setAuthUser(null);
+        setCloudStatus('idle');
+      }
+    });
+    return () => {
+      cancelled = true;
+      sub?.data.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Once the Sheet check is done and a user is signed in, merge local and
+  // account data: take the newer copy, else upload the local progress once.
+  useEffect(() => {
+    if (!sheetChecked || !authUser) return;
+    let cancelled = false;
+    cloudHydratedRef.current = false;
+    setCloudStatus('saving');
+    void (async () => {
+      const local = loadState();
+      const localAt = getLocalUpdatedAt();
+      const remote = await loadCloudState(authUser.id);
+      if (cancelled) return;
+      if (remote && remote.updatedAt > localAt && hasProgress(remote.state)) {
+        const next: AppState = { ...emptyState(), ...remote.state, version: 1 };
+        setState(next);
+        saveState(next);
+        setLocalUpdatedAt(remote.updatedAt);
+        if (hasProgress(next)) hadProgressRef.current = true;
+        setCloudStatus('saved');
+      } else if (hasProgress(local)) {
+        const at = Math.max(localAt, Date.now());
+        setLocalUpdatedAt(at);
+        const ok = await saveCloudState(authUser.id, local, at);
+        if (!cancelled) setCloudStatus(ok ? 'saved' : 'error');
+      } else if (remote) {
+        setCloudStatus('saved');
+      } else {
+        setCloudStatus('idle');
+      }
+      if (!cancelled) cloudHydratedRef.current = true;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sheetChecked, authUser]);
+
+  // Back up every change to the signed-in user's row, like the Sheet backup.
+  useEffect(() => {
+    if (!ready || !cloudAvailable || !authUser || !cloudHydratedRef.current) return;
+    if (cloudSkipRef.current) {
+      cloudSkipRef.current = false;
+      return;
+    }
+    if (hasProgress(state)) hadProgressRef.current = true;
+    else if (!hadProgressRef.current) return;
+    const at = Date.now();
+    setLocalUpdatedAt(at);
+    setCloudStatus('saving');
+    const timer = setTimeout(() => {
+      void saveCloudState(authUser.id, state, at).then((ok) => {
+        setCloudStatus(ok ? 'saved' : 'error');
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [state, ready, authUser]);
+
+  const signInGoogle = useCallback(() => {
+    void startGoogleSignIn(withBasePath('/settings'));
+  }, []);
+
+  const signOutGoogle = useCallback(() => {
+    void (async () => {
+      await signOutCloud();
+      cloudHydratedRef.current = false;
+      setAuthUser(null);
+      setCloudStatus('idle');
+    })();
+  }, []);
 
   const restoreFromCode = useCallback(async (raw: string): Promise<RestoreResult> => {
     const code = normalizeCode(raw);
@@ -291,6 +413,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       resetAll: () => {
         speaker().stop();
+        if (authUser) {
+          cloudSkipRef.current = true;
+          void deleteCloudState(authUser.id);
+        }
         setState(emptyState());
         try {
           window.localStorage.removeItem('sharp15.v1');
@@ -301,6 +427,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deviceCode,
       backupStatus,
       restoreFromCode,
+      authAvailable: cloudAvailable,
+      authUser,
+      cloudStatus,
+      signInGoogle,
+      signOutGoogle,
       downloadExport: () => {
         const data = exportState(state);
         const blob = new Blob([data], { type: 'application/json' });
@@ -314,7 +445,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
     }),
-    [ready, state, locale, speak, stopSpeaking, speaking, mutate, deviceCode, backupStatus, restoreFromCode],
+    [
+      ready,
+      state,
+      locale,
+      speak,
+      stopSpeaking,
+      speaking,
+      mutate,
+      deviceCode,
+      backupStatus,
+      restoreFromCode,
+      authUser,
+      cloudStatus,
+      signInGoogle,
+      signOutGoogle,
+    ],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

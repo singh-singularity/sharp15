@@ -1,8 +1,9 @@
 # Sharp15 — plan for Google sign-in and user accounts
 
-Status: **plan only**. No code for sign-in is written yet. The current backup
-uses a Google Sheet and an 8-letter device code (see
-`docs/google-sheet-setup.md`).
+Status: **Phase 1 code is written; setup steps are in
+`docs/google-sign-in-setup.md`.** Sign-in stays off until the Supabase and
+Google Cloud values are set. The current backup also still uses a Google
+Sheet and an 8-letter device code (see `docs/google-sheet-setup.md`).
 
 ## Why we need this
 
