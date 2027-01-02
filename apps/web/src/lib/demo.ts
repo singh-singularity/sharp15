@@ -24,8 +24,10 @@ export function buildDemoWeek(now = new Date()): { attempts: AttemptRecord[]; se
     ['attention', 'language', 'spatial'],
     ['memory', 'speed', 'hearing'],
   ];
-  for (let day = 6; day >= 0; day--) {
-    if (day === 4) continue; // one rest day
+  // Two weeks: an earlier, weaker week and this week. The family view then
+  // shows improvement, not only scores.
+  for (let day = 13; day >= 0; day--) {
+    if (day === 4 || day === 11) continue; // one rest day each week
     const date = new Date(now);
     date.setDate(date.getDate() - day);
     date.setHours(8, 30, 0, 0);
@@ -34,7 +36,7 @@ export function buildDemoWeek(now = new Date()): { attempts: AttemptRecord[]; se
     if (day === 0 && date.getTime() + 12 * 60_000 > now.getTime()) {
       date.setTime(now.getTime() - 30 * 60_000);
     }
-    const progress = (6 - day) / 6;
+    const progress = (13 - day) / 13;
     const step = { warmup: 0, games: 0, dual: 0 };
     const steps: SessionRecord['plan']['steps'] = [
       { kind: 'warmup', gameId: 'warm-up', domain: 'motor', rounds: 6 },

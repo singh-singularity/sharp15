@@ -278,7 +278,7 @@ test('one-tap demo fills home and family view with a sample week', async ({ page
   await page.goto('/');
   await page.getByTestId('landing-demo').click();
   await expect(page.getByText('Namaste, Demo')).toBeVisible();
-  await expect(page.getByTestId('streak')).toContainText('6');
+  await expect(page.getByTestId('streak')).toContainText('12');
   await page.goto('/caregiver');
   await expect(page.getByTestId('habit-line')).toBeVisible();
   await expect(page.getByTestId('next-step')).toBeVisible();
