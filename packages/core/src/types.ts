@@ -107,6 +107,12 @@ export interface GameDefinition<S = unknown> {
    * it creates the round, so the round can use that skill area's own ladder.
    */
   domainAt?(trial: number): Domain;
+  /**
+   * Called after every scored trial, before the next round is made. Games that
+   * adapt inside the round (for example the question-bank first test) use this
+   * to steer the next question from accuracy and reaction time.
+   */
+  onAnswer?(trial: number, correct: boolean, reactionMs?: number): void;
   score(events: GameEvent[], meta: ScoreMeta): Result;
   /** Optional adapter so simple/mobile renderers can show the round as a choice card. */
   asChoice?(round: S): ChoiceRound | null;
@@ -192,8 +198,13 @@ export type RoutineAnchor =
   | 'paper'
   | 'custom';
 
+export type Gender = 'woman' | 'man' | 'other';
+
 export interface UserProfile {
   name: string;
+  /** Age in years, when the player shared it during setup. */
+  age?: number;
+  gender?: Gender;
   locale: Locale;
   textScale: number;
   speechRate: number;

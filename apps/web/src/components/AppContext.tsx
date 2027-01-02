@@ -33,8 +33,9 @@ import {
   getLocalUpdatedAt,
   hasProgress,
   loadRemote,
-  normalizeCode,
+  nameToCode,
   pushRemote,
+  resolveBackupCode,
   setDeviceCode,
   setLocalUpdatedAt,
 } from '@/lib/remote';
@@ -79,6 +80,11 @@ interface AppContextValue {
   deviceCode: string;
   backupStatus: BackupStatus;
   restoreFromCode: (raw: string) => Promise<RestoreResult>;
+  /**
+   * Finish setup under a name. The name is the key in the Sheet: a returning
+   * name loads the old row ('loaded'), a new name saves the new profile ('new').
+   */
+  claimName: (name: string, profile: UserProfile) => Promise<'new' | 'loaded'>;
   /** True when Supabase sign-in values are set at build time. */
   authAvailable: boolean;
   /** The signed-in Google user, or null. */
@@ -270,8 +276,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
+  const claimName = useCallback(async (rawName: string, profile: UserProfile): Promise<'new' | 'loaded'> => {
+    const clean = rawName.trim();
+    const code = nameToCode(clean) ?? getDeviceCode();
+    hydratedRef.current = false;
+    setDeviceCode(code);
+    setDeviceCodeState(code);
+    setCloudStatus('idle');
+    if (backupAvailable) {
+      setBackupStatus('saving');
+      const remote = await fetchRemote(code);
+      if (remote && hasProgress(remote.state) && remote.state.profile?.onboarded) {
+        const next: AppState = { ...emptyState(), ...remote.state, version: 1 };
+        setLocalUpdatedAt(remote.updatedAt);
+        hadProgressRef.current = true;
+        setState(next);
+        saveState(next);
+        setBackupStatus('saved');
+        hydratedRef.current = true;
+        return 'loaded';
+      }
+    }
+    const next: AppState = { ...emptyState(), profile: { ...profile, name: clean } };
+    hadProgressRef.current = true;
+    setLocalUpdatedAt(Date.now());
+    setState(next);
+    saveState(next);
+    setBackupStatus(backupAvailable ? 'saving' : 'idle');
+    hydratedRef.current = true;
+    return 'new';
+  }, []);
+
   const restoreFromCode = useCallback(async (raw: string): Promise<RestoreResult> => {
-    const code = normalizeCode(raw);
+    const code = resolveBackupCode(raw);
     if (!code) return 'invalid';
     if (code === getDeviceCode()) return 'ok';
     if (!backupAvailable) return 'error';
@@ -427,6 +464,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deviceCode,
       backupStatus,
       restoreFromCode,
+      claimName,
       authAvailable: cloudAvailable,
       authUser,
       cloudStatus,
@@ -438,7 +476,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `sharp15-data-${new Date().toISOString().slice(0, 10)}.json`;
+        link.download = `gerijoy-data-${new Date().toISOString().slice(0, 10)}.json`;
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -456,6 +494,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deviceCode,
       backupStatus,
       restoreFromCode,
+      claimName,
       authUser,
       cloudStatus,
       signInGoogle,

@@ -1,14 +1,31 @@
 import { presetFor, round3, scoreTrials, trialEvents } from '../scoring';
 import { loc } from '../types';
 import { testNeed, vectorSummary } from '../vectors';
+import {
+  BANK_GAME_BY_ID,
+  BANK_LEVELS,
+  BANK_TYPES,
+  BANK_VARIANTS,
+  bankQuestion,
+  bankType,
+  type BankTypeId,
+} from '../questionBank';
+
+function bankSlot(id: string, questions = 3): MixSlot {
+  const game = BANK_GAME_BY_ID.get(id);
+  if (!game) throw new Error(`Missing bank game: ${id}`);
+  return { game, questions };
+}
 import type { AdaptiveOptions } from '../adaptive';
 import type {
   AttemptRecord,
   DailyMixPicks,
   Domain,
   GameDefinition,
+  GameEvent,
   Localized,
   Rng,
+  ScoreMeta,
 } from '../types';
 import { quickTap, spotTheMatch } from './speed';
 import { cardPairs, lightTiles, shoppingList } from './memory';
@@ -46,6 +63,7 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
     slots: [
       { game: spotTheMatch, questions: 3 },
       { game: quickTap, questions: 3 },
+      bankSlot('bank-tile-count'),
     ],
   },
   {
@@ -54,6 +72,8 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
       { game: mentalMaths, questions: 3 },
       { game: bazaarMaths, questions: 2 },
       { game: sortByRule, questions: 3 },
+      bankSlot('bank-quick-maths'),
+      bankSlot('bank-missing-number'),
     ],
   },
   {
@@ -62,6 +82,7 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
       { game: lightTiles, questions: 3 },
       { game: cardPairs, questions: 1 },
       { game: shoppingList, questions: 1 },
+      bankSlot('bank-number-recall'),
     ],
   },
   {
@@ -69,6 +90,7 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
     slots: [
       { game: wordJumble, questions: 2 },
       { game: readAndRecall, questions: 2 },
+      bankSlot('bank-opposites'),
     ],
   },
   {
@@ -77,6 +99,7 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
       { game: findTheFruit, questions: 3 },
       { game: colourWord, questions: 3 },
       { game: oddOneOut, questions: 3 },
+      bankSlot('bank-odd-emoji'),
     ],
   },
   {
@@ -84,6 +107,8 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
     slots: [
       { game: whatComesNext, questions: 3 },
       { game: rangoliRepeat, questions: 2 },
+      bankSlot('bank-number-series'),
+      bankSlot('bank-symbol-pattern'),
     ],
   },
   {
@@ -91,6 +116,7 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
     slots: [
       { game: routeRecall, questions: 2 },
       { game: mirrorImage, questions: 3 },
+      bankSlot('bank-mirror-shape'),
     ],
   },
   {
@@ -99,6 +125,7 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
       { game: listenAnswer, questions: 2 },
       { game: whichToneFirst, questions: 2 },
       { game: soundMatch, questions: 2 },
+      bankSlot('bank-listen-maths'),
     ],
   },
 ];
@@ -227,27 +254,22 @@ export function recommendPicks(
   return { thinking, cameras };
 }
 
-export const LEVEL_CHECK_TRIALS = 3;
-/** Every skill area starts here on the first session. */
-export const LEVEL_CHECK_START = 7;
+/** Questions asked for each of the ten question types in the first test. */
+export const LEVEL_CHECK_PER_TYPE = 6;
+/** 10 question types × 6 questions = 60 questions in the first test. */
+export const LEVEL_CHECK_QUESTIONS = BANK_TYPES.length * LEVEL_CHECK_PER_TYPE;
 /** Hand-shape camera rounds in the first session, so it shows the camera too. */
 export const LEVEL_CHECK_CAMERA_ROUNDS = 4;
+/** Older name kept so existing imports still work. */
+export const LEVEL_CHECK_TRIALS = LEVEL_CHECK_PER_TYPE;
+/** Skill-area ladders for the first test start here (middle of 1–20). */
+export const LEVEL_CHECK_START = 10;
+/** Every question type starts at level 5 of 10 on the first test. */
+export const FIRST_TEST_START_LEVEL = 5;
 
-/**
- * The first-ever session: five questions for each thinking skill area. Each
- * area climbs two levels per correct answer and drops one level per miss, so
- * five questions find a fair starting level for that area.
- */
-const LEVEL_CHECK_SLOTS: readonly MixSlot[] = [
-  { game: spotTheMatch, questions: LEVEL_CHECK_TRIALS },
-  { game: mentalMaths, questions: LEVEL_CHECK_TRIALS },
-  { game: lightTiles, questions: LEVEL_CHECK_TRIALS },
-  { game: wordJumble, questions: LEVEL_CHECK_TRIALS },
-  { game: findTheFruit, questions: LEVEL_CHECK_TRIALS },
-  { game: whatComesNext, questions: LEVEL_CHECK_TRIALS },
-  { game: routeRecall, questions: LEVEL_CHECK_TRIALS },
-  { game: listenAnswer, questions: LEVEL_CHECK_TRIALS },
-];
+type CheckEntry =
+  | { kind: 'bank'; typeId: BankTypeId; domain: Domain; title: Localized }
+  | { kind: 'camera'; game: GameDefinition<any>; innerTrial: number };
 
 /** Hand-only camera exercises for the first session (no standing needed). */
 const LEVEL_CHECK_CAMERA_SLOTS: readonly MixSlot[] = [
@@ -258,29 +280,83 @@ const LEVEL_CHECK_CAMERA_SLOTS: readonly MixSlot[] = [
 ];
 
 /**
- * Level check rounds take turns across the eight thinking skill areas, three
- * questions each. One hand camera round comes in after every six thinking
- * rounds, so the first session also shows the hand games.
+ * First-test rounds take turns across the ten question types, six questions
+ * each (60 questions). One hand camera round comes in after every fifteen
+ * thinking rounds, so the first session also shows the hand games: 64 rounds in all.
  */
-function levelCheckSchedule(): MixRoundSpec[] {
-  const thinking: MixRoundSpec[] = [];
-  for (let q = 0; q < LEVEL_CHECK_TRIALS; q++) {
-    for (const slot of LEVEL_CHECK_SLOTS) {
-      thinking.push({ game: slot.game, innerTrial: slot.trial ?? q });
+function levelCheckSchedule(): CheckEntry[] {
+  const thinking: CheckEntry[] = [];
+  for (let q = 0; q < LEVEL_CHECK_PER_TYPE; q++) {
+    for (const type of BANK_TYPES) {
+      thinking.push({ kind: 'bank', typeId: type.id, domain: type.domain, title: type.title });
     }
   }
-  const out: MixRoundSpec[] = [];
+  const out: CheckEntry[] = [];
   const every = Math.floor(thinking.length / LEVEL_CHECK_CAMERA_ROUNDS);
   let camera = 0;
-  thinking.forEach((spec, i) => {
-    out.push(spec);
+  thinking.forEach((entry, i) => {
+    out.push(entry);
     if ((i + 1) % every === 0 && camera < LEVEL_CHECK_CAMERA_ROUNDS) {
       const slot = LEVEL_CHECK_CAMERA_SLOTS[camera]!;
-      out.push({ game: slot.game, innerTrial: slot.trial ?? 0 });
+      out.push({ kind: 'camera', game: slot.game, innerTrial: slot.trial ?? 0 });
       camera += 1;
     }
   });
   return out;
+}
+
+const LEVEL_CHECK_ENTRIES = levelCheckSchedule();
+
+interface TypeAdaptState {
+  level: number;
+  /** Slow correct answers in a row. Two of them raise the level by one. */
+  good: number;
+}
+
+const levelCheckState = new Map<BankTypeId, TypeAdaptState>();
+
+function resetLevelCheckState(): void {
+  levelCheckState.clear();
+}
+
+function typeState(typeId: BankTypeId): TypeAdaptState {
+  let state = levelCheckState.get(typeId);
+  if (!state) {
+    state = { level: FIRST_TEST_START_LEVEL, good: 0 };
+    levelCheckState.set(typeId, state);
+  }
+  return state;
+}
+
+/**
+ * Live adaptation for one question type: a quick right answer raises that
+ * type's level at once, two slower right answers raise it, and a miss lowers
+ * it. Other question types keep their own level.
+ */
+function recordTypeAnswer(typeId: BankTypeId, correct: boolean, reactionMs?: number): void {
+  const state = typeState(typeId);
+  if (!correct) {
+    state.level = Math.max(1, state.level - 1);
+    state.good = 0;
+    return;
+  }
+  const fast =
+    typeof reactionMs === 'number' && reactionMs > 0 && reactionMs <= bankType(typeId).fastMs;
+  if (fast) {
+    state.level = Math.min(BANK_LEVELS, state.level + 1);
+    state.good = 0;
+    return;
+  }
+  state.good += 1;
+  if (state.good >= 2) {
+    state.level = Math.min(BANK_LEVELS, state.level + 1);
+    state.good = 0;
+  }
+}
+
+function checkDomainAt(trial: number): Domain {
+  const entry = LEVEL_CHECK_ENTRIES[trial % LEVEL_CHECK_ENTRIES.length]!;
+  return entry.kind === 'bank' ? entry.domain : 'motor';
 }
 
 interface ScoredMixConfig {
@@ -322,72 +398,74 @@ function scoredMix(config: ScoredMixConfig): GameDefinition<any> {
       };
       return { ...round, mix };
     },
-    score(events, meta) {
-      const byDomain: Record<
-        string,
-        {
-          accuracy: number;
-          reactionMs: number;
-          trials: number;
-          correct: number;
-          level: number;
-          tests: Record<string, { trials: number; correct: number; accuracy: number; level: number }>;
-        }
-      > = {};
-      for (const event of trialEvents(events)) {
-        const domain = event.extra?.mixDomain as Domain | undefined;
-        if (!domain) continue;
-        const cur = byDomain[domain] ?? {
-          accuracy: 0,
-          reactionMs: 0,
-          trials: 0,
-          correct: 0,
-          level: meta.level,
-          tests: {},
-        };
-        cur.trials += 1;
-        if (event.correct === true) {
-          cur.correct += 1;
-          if (typeof event.reactionMs === 'number' && event.reactionMs > 0) {
-            cur.reactionMs =
-              (cur.reactionMs * (cur.correct - 1) + event.reactionMs) / cur.correct;
-          }
-        }
-        const gameId = event.extra?.mixGame as string | undefined;
-        if (gameId) {
-          const test = cur.tests[gameId] ?? { trials: 0, correct: 0, accuracy: 0, level: meta.level };
-          test.trials += 1;
-          if (event.correct === true) test.correct += 1;
-          cur.tests[gameId] = test;
-        }
-        byDomain[domain] = cur;
-      }
-      for (const [domain, stats] of Object.entries(byDomain)) {
-        stats.accuracy =
-          stats.trials === 0 ? 0 : Math.round((stats.correct / stats.trials) * 1000) / 1000;
-        stats.reactionMs = round3(stats.reactionMs);
-        stats.level = meta.levels?.[domain as Domain] ?? meta.level;
-        // Per-game detail inside the skill area, used by the vector scores and
-        // the next-day recommender.
-        for (const test of Object.values(stats.tests)) {
-          test.accuracy =
-            test.trials === 0 ? 0 : Math.round((test.correct / test.trials) * 1000) / 1000;
-          test.level = stats.level;
-        }
-      }
-      const levels = Object.values(byDomain).map((stats) => stats.level);
-      // The overall attempt level is the mean of the skill levels that were played.
-      const overallLevel =
-        meta.levels && levels.length > 0
-          ? Math.round(levels.reduce((sum, value) => sum + value, 0) / levels.length)
-          : meta.level;
-      const base = scoreTrials(events, overallLevel, {
-        preset: presetFor(overallLevel),
-        mixed: true,
-      });
-      return { ...base, extra: { ...(base.extra ?? {}), byDomain } };
-    },
+    score: scoreMixed,
   };
+}
+
+/** Shared scorer for mixed games: one result and level for each skill area. */
+function scoreMixed(events: GameEvent[], meta: ScoreMeta) {
+  const byDomain: Record<
+    string,
+    {
+      accuracy: number;
+      reactionMs: number;
+      trials: number;
+      correct: number;
+      level: number;
+      tests: Record<string, { trials: number; correct: number; accuracy: number; level: number }>;
+    }
+  > = {};
+  for (const event of trialEvents(events)) {
+    const domain = event.extra?.mixDomain as Domain | undefined;
+    if (!domain) continue;
+    const cur = byDomain[domain] ?? {
+      accuracy: 0,
+      reactionMs: 0,
+      trials: 0,
+      correct: 0,
+      level: meta.level,
+      tests: {},
+    };
+    cur.trials += 1;
+    if (event.correct === true) {
+      cur.correct += 1;
+      if (typeof event.reactionMs === 'number' && event.reactionMs > 0) {
+        cur.reactionMs = (cur.reactionMs * (cur.correct - 1) + event.reactionMs) / cur.correct;
+      }
+    }
+    const gameId = event.extra?.mixGame as string | undefined;
+    if (gameId) {
+      const test = cur.tests[gameId] ?? { trials: 0, correct: 0, accuracy: 0, level: meta.level };
+      test.trials += 1;
+      if (event.correct === true) test.correct += 1;
+      cur.tests[gameId] = test;
+    }
+    byDomain[domain] = cur;
+  }
+  for (const [domain, stats] of Object.entries(byDomain)) {
+    stats.accuracy =
+      stats.trials === 0 ? 0 : Math.round((stats.correct / stats.trials) * 1000) / 1000;
+    stats.reactionMs = round3(stats.reactionMs);
+    stats.level = meta.levels?.[domain as Domain] ?? meta.level;
+    // Per-game detail inside the skill area, used by the vector scores and
+    // the next-day recommender.
+    for (const test of Object.values(stats.tests)) {
+      test.accuracy =
+        test.trials === 0 ? 0 : Math.round((test.correct / test.trials) * 1000) / 1000;
+      test.level = stats.level;
+    }
+  }
+  const levels = Object.values(byDomain).map((stats) => stats.level);
+  // The overall attempt level is the mean of the skill levels that were played.
+  const overallLevel =
+    meta.levels && levels.length > 0
+      ? Math.round(levels.reduce((sum, value) => sum + value, 0) / levels.length)
+      : meta.level;
+  const base = scoreTrials(events, overallLevel, {
+    preset: presetFor(overallLevel),
+    mixed: true,
+  });
+  return { ...base, extra: { ...(base.extra ?? {}), byDomain } };
 }
 
 /**
@@ -411,17 +489,48 @@ export function makeDailyMix(variant: number, picks?: DailyMixPicks): GameDefini
 export const dailyMix: GameDefinition<any> = makeDailyMix(0);
 
 /**
- * First-ever session: five questions in each thinking skill area, from easy
- * to hard, so each area gets its own fair level for the Daily Mix.
+ * First-ever session: 60 questions across ten question types from the
+ * 10,000-question bank, plus four hand rounds on camera (64 rounds). Each
+ * type adapts after every answer: quick right answers raise that type's
+ * level, slower right answers raise it after two in a row, and a miss lowers
+ * it. The next round of that type is then built at its new level.
  */
-export const levelCheck: GameDefinition<any> = scoredMix({
+export const levelCheck: GameDefinition<any> = {
   id: 'level-check',
-  schedule: levelCheckSchedule(),
+  domain: 'attention',
   inputs: ['touch', 'voice', 'audio', 'camera'],
-  ladder: { upStreak: 1, downStreak: 1, fastBonus: 1, upStep: 2, downStep: 1, min: 1, max: 20 },
+  levels: [1, 20],
+  rounds: LEVEL_CHECK_ENTRIES.length,
+  ladder: { upStreak: 1, downStreak: 1, fastBonus: 1, upStep: 1, downStep: 1, min: 1, max: 20 },
   title: loc('Find your level', 'अपना स्तर जानिए'),
   instructions: loc(
-    'Your first session finds your level. You get three questions for each skill and a few hand shapes on camera. Each one gets harder when you do well, so tomorrow’s session fits you. Take your time. Stop if anything hurts.',
-    'आपका पहला सत्र आपका स्तर तय करता है। हर कौशल के लिए तीन सवाल और कैमरे पर कुछ हाथ की मुद्राएँ मिलेंगी। अच्छा करने पर सवाल कठिन होते जाएँगे, ताकि कल का सत्र आपके लायक हो। आराम से कीजिए। कहीं दर्द हो तो रुक जाइए।',
+    'Your first session is a longer level check: 60 questions across ten question types, plus four hand shapes on camera. Each answer changes the next question for that type. Quick right answers make it a little harder. A miss makes it easier. Take your time. Stop if anything hurts.',
+    'आपका पहला सत्र एक लंबा स्तर परीक्षण है: दस तरह के सवालों के 60 सवाल और कैमरे पर चार हाथ की मुद्राएँ। हर जवाब उसी तरह के अगले सवाल को बदलता है। जल्दी सही जवाब दें तो सवाल थोड़ा कठिन हो जाता है। एक गलत जवाब से आसान हो जाता है। आराम से कीजिए। कहीं दर्द हो तो रुक जाइए।',
   ),
-});
+  domainAt: checkDomainAt,
+  createRound(_level, rng, trial) {
+    if (trial === 0) resetLevelCheckState();
+    const entry = LEVEL_CHECK_ENTRIES[trial % LEVEL_CHECK_ENTRIES.length]!;
+    if (entry.kind === 'camera') {
+      const round = entry.game.createRound(LEVEL_CHECK_START, rng, entry.innerTrial);
+      const mix: MixMeta = { gameId: entry.game.id, domain: 'motor', title: entry.game.title };
+      return { ...round, mix };
+    }
+    const state = typeState(entry.typeId);
+    // Variant comes from the round's own random stream, so replays are identical.
+    const variant = rng.int(0, BANK_VARIANTS - 1);
+    const q = bankQuestion(entry.typeId, state.level, variant);
+    const mix: MixMeta = { gameId: entry.typeId, domain: entry.domain, title: entry.title };
+    return {
+      ...q,
+      mix,
+      bank: { typeId: entry.typeId, level: state.level, variant, id: q.id },
+    };
+  },
+  onAnswer(trial, correct, reactionMs) {
+    const entry = LEVEL_CHECK_ENTRIES[trial % LEVEL_CHECK_ENTRIES.length]!;
+    if (entry.kind !== 'bank') return;
+    recordTypeAnswer(entry.typeId, correct, reactionMs);
+  },
+  score: scoreMixed,
+};

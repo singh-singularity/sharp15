@@ -3,12 +3,14 @@ import { pickGames, recentlyPlayedDomains, PLANNER_WINDOW_HOURS } from '../plann
 import { createRng } from '../rng';
 import {
   ALL_GAMES,
+  BANK_TYPES,
   GAME_BY_ID,
   SLOT_GAMES,
   buildSessionPlan,
   DAILY_MIX_DOMAINS,
   LEVEL_CHECK_CAMERA_ROUNDS,
-  LEVEL_CHECK_TRIALS,
+  LEVEL_CHECK_QUESTIONS,
+  LEVEL_CHECK_PER_TYPE,
   dailyMix,
   dailyMixSchedule,
   levelCheck,
@@ -144,38 +146,56 @@ describe('session planner', () => {
     expect(gamesToday.size).toBeGreaterThan(4);
   });
 
-  it('gives a new player the level check first: three questions per skill area and four hand rounds', () => {
+  it('gives a new player the 64-round level check first: 60 questions and four hand rounds', () => {
     const plan = buildSessionPlan({ now: NOW, rng: createRng(42), attempts: [] });
     expect(plan.steps.map((s) => s.kind)).toEqual(['game', 'recap']);
     expect(plan.steps[0]!.gameId).toBe('level-check');
     expect(plan.steps[0]!.rounds).toBe(levelCheck.rounds);
-    expect(levelCheck.rounds).toBe(8 * LEVEL_CHECK_TRIALS + LEVEL_CHECK_CAMERA_ROUNDS);
+    expect(levelCheck.rounds).toBe(LEVEL_CHECK_QUESTIONS + LEVEL_CHECK_CAMERA_ROUNDS);
+    expect(levelCheck.rounds).toBeGreaterThan(50);
+    expect(levelCheck.rounds).toBe(64);
     expect(GAME_BY_ID.get('level-check')).toBeDefined();
     expect(SLOT_GAMES.some((g) => g.id === 'level-check')).toBe(false);
   });
 
-  it('the level check asks each of eight skill areas three times and adds four hand camera rounds', () => {
+  it('the level check asks each of ten question types six times and adds four hand camera rounds', () => {
     const rng = createRng('check');
-    const counts: Record<string, number> = {};
+    const typeCounts: Record<string, number> = {};
+    const domainCounts: Record<string, number> = {};
     const played: string[] = [];
     for (let trial = 0; trial < levelCheck.rounds; trial++) {
       const domain = levelCheck.domainAt!(trial);
-      const round = levelCheck.createRound(7, rng, trial);
+      const round = levelCheck.createRound(10, rng, trial);
       expect(round.mix.domain).toBe(domain);
       expect(round.mix.gameId).toBeTruthy();
       expect(round.mix.title.en.length).toBeGreaterThan(0);
       expect(round.mix.title.hi.length).toBeGreaterThan(0);
-      counts[domain] = (counts[domain] ?? 0) + 1;
+      if (domain === 'motor') {
+        expect(round.kind).not.toBe('choice');
+      } else {
+        expect(round.kind).toBe('choice');
+        expect(round.options).toHaveLength(4);
+        expect(round.bank.typeId).toBe(round.mix.gameId);
+      }
+      typeCounts[round.mix.gameId] = (typeCounts[round.mix.gameId] ?? 0) + 1;
+      domainCounts[domain] = (domainCounts[domain] ?? 0) + 1;
       played.push(domain);
     }
-    expect(Object.keys(counts).sort()).toEqual(
+    for (const type of BANK_TYPES) {
+      expect(typeCounts[type.id]).toBe(LEVEL_CHECK_PER_TYPE);
+    }
+    expect(Object.keys(domainCounts).sort()).toEqual(
       ['attention', 'hearing', 'language', 'logic', 'memory', 'motor', 'pattern', 'speed', 'spatial'].sort(),
     );
-    for (const [domain, count] of Object.entries(counts)) {
-      expect(count).toBe(domain === 'motor' ? LEVEL_CHECK_CAMERA_ROUNDS : LEVEL_CHECK_TRIALS);
+    for (const [domain, count] of Object.entries(domainCounts)) {
+      expect(count).toBeGreaterThanOrEqual(4);
+      if (domain === 'motor') expect(count).toBe(LEVEL_CHECK_CAMERA_ROUNDS);
     }
-    // Entries take turns, so neighbours always come from different skill areas.
-    for (let i = 1; i < played.length; i++) expect(played[i]).not.toBe(played[i - 1]);
+    // The 64 rounds cover all ten question types; camera rounds are never together.
+    expect(played).toHaveLength(64);
+    for (let i = 1; i < played.length; i++) {
+      expect(played[i] === 'motor' && played[i - 1] === 'motor').toBe(false);
+    }
   });
 
   it('the Daily Mix covers all nine skill areas', () => {

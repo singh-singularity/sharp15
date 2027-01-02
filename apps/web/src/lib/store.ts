@@ -77,7 +77,7 @@ export function clearState(): void {
 export function exportState(state: AppState): string {
   return JSON.stringify(
     {
-      app: 'Sharp15',
+      app: 'Gerijoy',
       exportedAt: new Date().toISOString(),
       note: 'No video or audio is stored. This file has scores, timings, settings and invites only.',
       ...state,

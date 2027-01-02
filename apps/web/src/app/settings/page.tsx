@@ -163,6 +163,9 @@ function SettingsInner() {
           <p className="s15-muted" style={{ fontSize: 20 }}>
             {tr('backupHint')}
           </p>
+          <p style={{ fontSize: 20, marginBottom: 4 }}>
+            {tr('backupNameLabel')}: <strong>{profile.name}</strong>
+          </p>
           <p style={{ fontSize: 20, marginBottom: 4 }}>{tr('backupCodeLabel')}</p>
           <p
             data-testid="backup-code"
@@ -203,14 +206,14 @@ function SettingsInner() {
             data-testid="backup-load-input"
             value={codeInput}
             onChange={(e) => {
-              setCodeInput(e.target.value.toUpperCase());
+              setCodeInput(e.target.value);
               setLoadMsg(null);
             }}
-            autoCapitalize="characters"
+            autoCapitalize="words"
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            maxLength={16}
+            maxLength={40}
           />
           <div style={{ marginTop: 12 }}>
             <BigButton

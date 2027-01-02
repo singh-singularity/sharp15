@@ -13,9 +13,10 @@ const SHEET_URL = (process.env.NEXT_PUBLIC_SHEET_URL ?? '').trim();
 export const backupAvailable = SHEET_URL.length > 0;
 
 /**
- * Each browser gets an 8-character device code. Its data is saved to one row
- * of the Google Sheet under that code. The same code can be typed on another
- * device to load the data there.
+ * In Gerijoy the player's name is the key. The name is turned into the same
+ * 8-character Sheet code every time (the Sheet script only accepts 8-letter
+ * codes), so the same name loads the same row on any device. The name itself
+ * is stored inside the state, so the Sheet row shows who it belongs to.
  */
 const DEVICE_KEY = 'sharp15.device';
 const UPDATED_KEY = 'sharp15.updatedAt';
@@ -36,6 +37,42 @@ export function normalizeCode(raw: string): string | null {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
   return isValidCode(code) ? code : null;
+}
+
+/** Lower-case, trimmed name used to match the same player. */
+export function nameKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** The same name always gives the same 8-character Sheet code. */
+export function nameToCode(name: string): string | null {
+  const key = nameKey(name);
+  if (!key) return null;
+  // Two FNV-1a style hashes give enough bits for 8 characters (5 bits each).
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (const ch of key) {
+    const cp = ch.codePointAt(0) ?? 0;
+    h1 = Math.imul(h1 ^ cp, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ cp, 0x85ebca6b) >>> 0;
+    h2 = (h2 ^ (h2 >>> 13)) >>> 0;
+  }
+  let code = '';
+  for (let i = 0; i < CODE_LENGTH; i++) {
+    const bits = i < 6 ? (h1 >>> (i * 5)) & 31 : (h2 >>> ((i - 6) * 8)) & 31;
+    code += ALPHABET.charAt(bits % ALPHABET.length);
+  }
+  return code;
+}
+
+/**
+ * A player can type their name or an 8-letter backup code. A name is turned
+ * into its code; a code is used as typed.
+ */
+export function resolveBackupCode(raw: string): string | null {
+  const direct = normalizeCode(raw);
+  if (direct) return direct;
+  return nameToCode(raw);
 }
 
 function makeCode(): string {

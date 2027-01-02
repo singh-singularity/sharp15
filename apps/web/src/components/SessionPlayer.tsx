@@ -30,6 +30,7 @@ import {
 } from '@sharp15/ui/web';
 import { useApp } from '@/components/AppContext';
 import { Page } from '@/components/AppHeader';
+import { Flame } from '@/components/Flame';
 import { PlayStep } from '@/games/PlayStep';
 import { makeDailyPlan, startLevelsFor } from '@/lib/plan';
 import { uid } from '@/lib/store';
@@ -314,7 +315,10 @@ export function SessionPlayer() {
                 borderColor: 'transparent',
               }}
             >
-              <h1 style={{ fontSize: 34, color: '#ffffff' }}>{tr('recapTitle')}</h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+                <Flame size={44} lit={recapStreak.days > 0} />
+                <h1 style={{ fontSize: 34, color: '#ffffff', margin: 0 }}>{tr('recapTitle')}</h1>
+              </div>
               <p style={{ fontSize: 24, color: '#ffffff' }}>{tr('niceWork', { name })}</p>
               <div
                 className="s15-row"

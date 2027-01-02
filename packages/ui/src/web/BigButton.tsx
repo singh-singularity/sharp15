@@ -29,10 +29,20 @@ export function BigButton({
 }: BigButtonProps) {
   const palette =
     variant === 'primary'
-      ? { bg: colors.teal, fg: colors.onTeal, border: colors.teal }
+      ? {
+          bg: 'linear-gradient(135deg, ' + colors.teal + ' 0%, #0d625c 100%)',
+          fg: colors.onTeal,
+          border: colors.teal,
+          shadow: '0 5px 0 #042a29, 0 10px 20px rgba(7, 64, 63, 0.18)',
+        }
       : variant === 'secondary'
-        ? { bg: colors.surface, fg: colors.teal, border: colors.teal }
-        : { bg: 'transparent', fg: colors.teal, border: 'transparent' };
+        ? {
+            bg: colors.surface,
+            fg: colors.teal,
+            border: colors.teal,
+            shadow: '0 4px 0 rgba(7, 64, 63, 0.16)',
+          }
+        : { bg: 'transparent', fg: colors.teal, border: 'transparent', shadow: 'none' };
 
   return (
     <button
@@ -41,7 +51,7 @@ export function BigButton({
       disabled={disabled}
       data-testid={testId}
       aria-label={ariaLabel}
-      className="s15-btn"
+      className={`s15-btn s15-btn-${variant}`}
       style={{
         minHeight: layout.minButtonHeight,
         minWidth: layout.touchTarget,
@@ -55,6 +65,8 @@ export function BigButton({
         border: `${layout.borderWidth}px solid ${palette.border}`,
         background: palette.bg,
         color: palette.fg,
+        boxShadow: palette.shadow,
+        transition: 'transform 120ms ease, box-shadow 120ms ease, filter 120ms ease',
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.55 : 1,
         display: 'inline-flex',

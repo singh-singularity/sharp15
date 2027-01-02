@@ -117,6 +117,8 @@ export function PlayStep({ game, startLevels, seed, onAttempt, onPoints }: PlayS
           timerRef.current = setTimeout(advance, 150);
           return;
         }
+        // Games with their own per-question adaptation (the first test) hear the answer first.
+        game.onAnswer?.(run.trial, result.correct, result.reactionMs);
         const ladders = laddersRef.current!;
         const levelBefore = ladders.levelFor(run.domain);
         const currentLevel = ladders.record(run.domain, result.correct, { fast });

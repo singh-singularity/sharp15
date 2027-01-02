@@ -13,6 +13,7 @@ export * from './hearing/din';
 export * from './hearing/words';
 export * from './points';
 export * from './games/util';
+export * from './questionBank';
 export * from './games/speed';
 export * from './games/memory';
 export * from './games/pattern';

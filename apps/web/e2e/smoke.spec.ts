@@ -60,22 +60,34 @@ test('landing page shows honest claims and a start link', async ({ page }) => {
   await expect(page.getByTestId('landing-start')).toBeVisible();
 });
 
-test('new user completes onboarding and reaches home', async ({ page }) => {
-  await page.goto('/play');
-  await expect(page.getByTestId('onboarding')).toBeVisible();
-  await page.getByTestId('name-input').fill('Asha');
+/** New 7-step setup: name, about you, routine anchor, language, text, camera, voice. */
+async function finishOnboarding(page: Page, name: string, anchor?: string, age = '62') {
+  await page.getByTestId('name-input').fill(name);
   await page.getByTestId('onboarding-next').click();
-  await page.getByTestId('anchor-chai').click();
+  // About you: age and gender are optional.
+  await page.getByTestId('age-input').fill(age);
+  await page.getByTestId('gender-woman').click();
   await page.getByTestId('onboarding-next').click();
-  await page.getByTestId('onboarding-next').click();
-  await page.getByTestId('onboarding-next').click();
+  if (anchor) await page.getByTestId(anchor).click();
+  await page.getByTestId('onboarding-next').click(); // anchor → language
+  await page.getByTestId('onboarding-next').click(); // language → text size
+  await page.getByTestId('onboarding-next').click(); // text size → camera
   await page.getByTestId('camera-not-now').click();
   await page.getByTestId('onboarding-next').click();
   await page.getByTestId('voice-not-now').click();
   await page.getByTestId('onboarding-finish').click();
+}
+
+test('new user completes onboarding and reaches home', async ({ page }) => {
+  await page.goto('/play');
+  await expect(page.getByTestId('onboarding')).toBeVisible();
+  await finishOnboarding(page, 'Asha', 'anchor-chai');
   await expect(page.getByText('Namaste, Asha')).toBeVisible();
   await expect(page.getByTestId('start-session')).toBeVisible();
   await expect(page.getByTestId('habit-cue')).toContainText('After morning chai, your session is ready.');
+  const saved = await page.evaluate(() => JSON.parse(window.localStorage.getItem('sharp15.v1') ?? '{}'));
+  expect(saved.profile.age).toBe(62);
+  expect(saved.profile.gender).toBe('woman');
 });
 
 test('session starts with the safety card, then the level check; stop saves and returns home', async ({ page }) => {
@@ -179,15 +191,7 @@ test('data is backed up to the server and loads on a new device with the code', 
   const other = await browser.newContext();
   const page2 = await other.newPage();
   await page2.goto('/play');
-  await page2.getByTestId('name-input').fill('Om');
-  await page2.getByTestId('onboarding-next').click();
-  await page2.getByTestId('onboarding-next').click();
-  await page2.getByTestId('onboarding-next').click();
-  await page2.getByTestId('onboarding-next').click();
-  await page2.getByTestId('camera-not-now').click();
-  await page2.getByTestId('onboarding-next').click();
-  await page2.getByTestId('voice-not-now').click();
-  await page2.getByTestId('onboarding-finish').click();
+  await finishOnboarding(page2, 'Om');
   await expect(page2.getByText('Namaste, Om')).toBeVisible();
 
   await page2.goto('/settings');
@@ -199,6 +203,50 @@ test('data is backed up to the server and loads on a new device with the code', 
   const loaded = await page2.evaluate(() => JSON.parse(window.localStorage.getItem('sharp15.v1') ?? '{}'));
   expect(loaded.attempts.length).toBe(1);
   expect(loaded.profile.name).toBe('Asha');
+  await other.close();
+});
+
+test('first test is 64 adaptive questions from the bank; answering moves to the next type', async ({
+  page,
+}) => {
+  await seed(page, { attempts: [] });
+  await page.goto('/play');
+  await page.getByTestId('start-session').click();
+  await page.getByTestId('safety-ok').click();
+  await expect(page.getByTestId('round-progress')).toContainText('1 of 64', { timeout: 20_000 });
+  await expect(page.getByTestId('mix-skill')).toContainText('Number Recall');
+  await expect(page.getByTestId('round')).toHaveAttribute('data-kind', 'choice');
+  await expect(page.getByTestId('round')).toContainText('Which number did you see?');
+  await page.getByTestId('option-0').click();
+  await expect(page.getByTestId('feedback')).toBeVisible();
+  await expect(page.getByTestId('round-progress')).toContainText('2 of 64', { timeout: 20_000 });
+  await expect(page.getByTestId('mix-skill')).toContainText('Quick Count');
+  await expect(page.getByTestId('round')).toHaveAttribute('data-kind', 'choice');
+});
+
+test('name is the key: the same name on a new browser brings the old profile back', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/play');
+  await finishOnboarding(page, 'Kamala Sheet', undefined, '64');
+  await expect(page.getByText('Namaste, Kamala Sheet')).toBeVisible();
+  const first = await page.evaluate(() => JSON.parse(window.localStorage.getItem('sharp15.v1') ?? '{}'));
+  expect(first.profile.age).toBe(64);
+  // Wait for the Sheet row under the name code.
+  await page.goto('/settings');
+  await expect(page.getByTestId('backup-status')).toContainText(/Saved on the server/i, {
+    timeout: 15_000,
+  });
+
+  // A fresh browser sets up with the same name but a different age.
+  const other = await browser.newContext();
+  const page2 = await other.newPage();
+  await page2.goto('/play');
+  await finishOnboarding(page2, 'Kamala Sheet', undefined, '31');
+  await expect(page2.getByText('Namaste, Kamala Sheet')).toBeVisible();
+  const loaded = await page2.evaluate(() => JSON.parse(window.localStorage.getItem('sharp15.v1') ?? '{}'));
+  expect(loaded.profile.age).toBe(64);
   await other.close();
 });
 

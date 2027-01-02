@@ -35,6 +35,7 @@ import {
 import { AppProvider, useApp } from '@/components/AppContext';
 import { AppHeader, Page } from '@/components/AppHeader';
 import { Onboarding } from '@/components/Onboarding';
+import { Flame } from '@/components/Flame';
 import { makeDailyPlan } from '@/lib/plan';
 
 const QUEST_KEYS: Record<QuestId, StringKey> = {
@@ -56,6 +57,27 @@ function HomeInner() {
   const { ready, state, locale, tr, speak } = useApp();
   const now = useMemo(() => new Date(), []);
   const plan = useMemo(() => makeDailyPlan(state, now), [state, now]);
+  const todayKey = localDateKey(now);
+  const weekDays = useMemo(() => {
+    const done = new Set(
+      state.sessions
+        .filter((s) => s.completedAt)
+        .map((s) => localDateKey(new Date(s.completedAt as string))),
+    );
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Array.from({ length: 7 }, (_, i) => {
+      const day = new Date(today);
+      day.setDate(today.getDate() - (6 - i));
+      const key = localDateKey(day);
+      const isToday = key === todayKey;
+      return {
+        key,
+        isToday,
+        stateName: done.has(key) ? 'done' : isToday ? 'today' : 'missed',
+        label: day.toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short' }),
+      };
+    });
+  }, [state.sessions, now, todayKey, locale]);
 
   if (!ready) {
     return (
@@ -83,7 +105,6 @@ function HomeInner() {
   const quests = dailyQuests(state.attempts, state.sessions, now);
   const away = daysAway(state.sessions, now);
   const focus = vectorSummary(state.attempts, now).focus;
-  const todayKey = localDateKey(now);
   const todayAttempts = state.attempts.filter((a) => localDateKey(new Date(a.completedAt)) === todayKey);
   const doneToday = state.sessions.some(
     (s) => s.completedAt && localDateKey(new Date(s.completedAt)) === todayKey,
@@ -116,48 +137,83 @@ function HomeInner() {
       <AppHeader title={tr('appName')} />
 
       <Card
+        className="gj-hero"
         style={{
           marginBottom: layout.spacing.md,
-          background: 'linear-gradient(135deg, #fffdf8 0%, #eaf6f2 100%)',
-          borderColor: colors.teal,
+          background:
+            'radial-gradient(420px 260px at 100% -10%, rgba(255,196,92,0.3) 0%, transparent 70%), linear-gradient(135deg, #052f2f 0%, #0a5a55 52%, #159180 100%)',
+          borderColor: 'transparent',
         }}
       >
-        <SpokenText
-          as="h1"
-          size="xl"
-          text={greeting}
-          onSpeak={(text) => speak(text)}
-          speakLabel={tr('readAloud')}
-        />
-        <p style={{ fontSize: 24, color: colors.inkSoft, marginTop: 4 }}>{tr('homeSubtitle')}</p>
-        <div className="s15-row" style={{ marginTop: 12 }}>
-          <span className="s15-chip" data-testid="streak">
-            🔥 {streak.days > 0 ? tr('streak', { n: streak.days }) : tr('streakZero')}
+        <div className="gj-hero-top">
+          <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+            <SpokenText
+              as="h1"
+              size="xl"
+              text={greeting}
+              onSpeak={(text) => speak(text)}
+              speakLabel={tr('readAloud')}
+              color="#ffffff"
+            />
+            <p style={{ fontSize: 22, color: 'rgba(255,255,255,0.9)', marginTop: 2, marginBottom: 6 }}>
+              {tr('homeSubtitle')}
+            </p>
+            <p style={{ fontSize: 20, fontWeight: 700, color: '#ffe3a3', marginBottom: 0 }}>
+              {doneToday || streak.days > 0 ? `🔥 ${tr('flameKeep')}` : `🌼 ${tr('flameStart')}`}
+            </p>
+          </div>
+          <div
+            className="gj-flame-badge"
+            data-testid="streak"
+            aria-label={streak.days > 0 ? tr('streak', { n: streak.days }) : tr('streakZero')}
+          >
+            <Flame size={52} lit={streak.days > 0 || doneToday} />
+            <div>
+              <div className="gj-flame-num">{streak.days}</div>
+              <div className="gj-flame-lbl">{tr('daysLabel')} 🔥</div>
+            </div>
+          </div>
+        </div>
+        <div className="gj-week" data-testid="week-strip" aria-label={tr('weekTitle')}>
+          {weekDays.map((day) => (
+            <div
+              key={day.key}
+              className="gj-day"
+              data-state={day.stateName}
+              aria-label={`${day.label}: ${day.isToday ? tr('weekToday') : day.stateName === 'done' ? tr('weekDone') : tr('weekMissed')}`}
+            >
+              <span className="gj-day-dot" aria-hidden="true">
+                {day.stateName === 'done' ? '✓' : day.isToday ? '🔥' : '·'}
+              </span>
+              {day.label}
+            </div>
+          ))}
+        </div>
+        <div className="s15-row" style={{ marginTop: 16, position: 'relative' }}>
+          <span className="s15-chip gj-chip-dark" data-testid="daily-goal">
+            {doneToday ? `✓ ${tr('dailyGoalDone')}` : `🎯 ${tr('dailyGoal')}`}
           </span>
+          {state.points > 0 ? (
+            <span className="s15-chip gj-chip-dark" data-testid="total-points">
+              ⚡ {tr('pointsTotal', { n: state.points })}
+            </span>
+          ) : null}
           {best > 0 ? (
-            <span className="s15-chip" data-testid="best-streak">
+            <span className="s15-chip gj-chip-dark" data-testid="best-streak">
               🏆 {tr('bestStreak', { n: best })}
             </span>
           ) : null}
           {streak.days > 0 && streak.restDaysUsed > 0 ? (
-            <span className="s15-chip" data-testid="rest-day">
+            <span className="s15-chip gj-chip-dark" data-testid="rest-day">
               🛟 {tr('restDayUsed')}
             </span>
           ) : null}
           {milestone ? (
-            <span className="s15-chip" data-testid="streak-milestone">
+            <span className="s15-chip gj-chip-dark" data-testid="streak-milestone">
               🎉 {tr('milestoneDays', { n: milestone })}
             </span>
           ) : null}
-          <span className="s15-chip" data-testid="daily-goal">
-            {doneToday ? `✓ ${tr('dailyGoalDone')}` : `🎯 ${tr('dailyGoal')}`}
-          </span>
-          {state.points > 0 ? (
-            <span className="s15-chip" data-testid="total-points">
-              ⚡ {tr('pointsTotal', { n: state.points })}
-            </span>
-          ) : null}
-          <span className="s15-chip">🗓️ {rhythmLabel}</span>
+          <span className="s15-chip gj-chip-dark">🗓️ {rhythmLabel}</span>
         </div>
       </Card>
 

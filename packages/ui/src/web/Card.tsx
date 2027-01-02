@@ -20,6 +20,7 @@ export function Card({ children, style, className, label, testId }: CardProps) {
         border: `${layout.borderWidth}px solid ${colors.border}`,
         borderRadius: layout.radiusLarge,
         padding: layout.spacing.lg,
+        boxShadow: '0 10px 26px rgba(20, 33, 43, 0.07)',
         ...style,
       }}
     >

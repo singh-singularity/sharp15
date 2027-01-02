@@ -62,12 +62,18 @@ export function AppHeader({
         <Link
           href="/play"
           style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
             fontSize: 28,
             fontWeight: 700,
             color: colors.teal,
             textDecoration: 'none',
           }}
         >
+          <span className="gj-logo" aria-hidden="true" style={{ width: 38, height: 38, fontSize: 20, borderRadius: 12 }}>
+            🔥
+          </span>
           {title ?? tr('appName')}
         </Link>
       </div>

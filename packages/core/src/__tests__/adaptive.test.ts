@@ -119,21 +119,21 @@ describe('adaptive level ladder (3-up / 2-down, faster when quick)', () => {
 });
 
 describe('find your level (first session)', () => {
-  it('five correct answers climb from 7 to 17, and every area keeps its own level', () => {
-    const ladders = new SkillLadders({ speed: 7 }, 4, levelCheck.ladder);
+  it('every correct answer climbs one level and every area keeps its own level', () => {
+    const ladders = new SkillLadders({ speed: 10 }, 4, levelCheck.ladder);
     for (let i = 0; i < 5; i++) ladders.record('speed', true);
-    expect(ladders.levelFor('speed')).toBe(17);
+    expect(ladders.levelFor('speed')).toBe(15);
     // An area with no start level uses the fallback given to the ladders.
     expect(ladders.levelFor('memory')).toBe(4);
   });
 
   it('misses bring the level down one at a time', () => {
-    const ladders = new SkillLadders({ logic: 7 }, 4, levelCheck.ladder);
+    const ladders = new SkillLadders({ logic: 10 }, 4, levelCheck.ladder);
     ladders.record('logic', false);
-    expect(ladders.levelFor('logic')).toBe(6);
+    expect(ladders.levelFor('logic')).toBe(9);
     ladders.record('logic', true);
     ladders.record('logic', true);
-    expect(ladders.levelFor('logic')).toBe(10);
+    expect(ladders.levelFor('logic')).toBe(11);
   });
 
   it('the level check saves a level for each skill area it asked about', () => {

@@ -16,6 +16,7 @@ import {
   sitToStand,
 } from './games/motor';
 import { dailyMix, levelCheck } from './games/dailyMix';
+import { BANK_GAMES } from './questionBank';
 import type { Domain, GameDefinition } from './types';
 
 /** Every playable game, in one place. Add a new game here, nowhere else. */
@@ -24,6 +25,8 @@ export const ALL_GAMES: readonly GameDefinition<any>[] = [
   dailyMix,
   // first-session level check
   levelCheck,
+  // ten question-bank games (used in the daily mix)
+  ...BANK_GAMES,
   // speed
   spotTheMatch,
   quickTap,
