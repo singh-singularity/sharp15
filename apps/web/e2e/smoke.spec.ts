@@ -267,7 +267,7 @@ test('same name with another age is treated as another person and asks for a ful
   await page2.goto('/play');
   await finishOnboarding(page2, 'Asha Kumar', undefined, '31');
   // The setup stays on the name step and explains what to do.
-  await expect(page2.getByTestId('name-taken')).toContainText(/Add your last name or initial/i);
+  await expect(page2.getByTestId('name-taken')).toContainText(/This name is taken. Add your last name/i);
   await expect(page2.getByTestId('name-input')).toBeVisible();
   const local = await page2.evaluate(() => window.localStorage.getItem('sharp15.v1'));
   expect(local ?? '').not.toContain('"onboarded":true');
