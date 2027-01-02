@@ -15,6 +15,7 @@ import {
   thumbTouches,
   sitToStand,
 } from './games/motor';
+import { tapInOrder } from './games/handEye';
 import { dailyMix, levelCheck } from './games/dailyMix';
 import { BANK_GAMES } from './questionBank';
 import type { Domain, GameDefinition } from './types';
@@ -27,9 +28,10 @@ export const ALL_GAMES: readonly GameDefinition<any>[] = [
   levelCheck,
   // ten question-bank games (used in the daily mix)
   ...BANK_GAMES,
-  // speed
+  // speed and hand-eye
   spotTheMatch,
   quickTap,
+  tapInOrder,
   // memory
   shoppingList,
   cardPairs,

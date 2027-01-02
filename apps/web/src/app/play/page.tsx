@@ -19,6 +19,7 @@ import {
 import {
   DAILY_MIX_DOMAINS,
   bestStreak,
+  buildFocusPlan,
   dailyQuests,
   daysAway,
   domainScoreOf,
@@ -105,6 +106,7 @@ function HomeInner() {
   const quests = dailyQuests(state.attempts, state.sessions, now);
   const away = daysAway(state.sessions, now);
   const focus = vectorSummary(state.attempts, now).focus;
+  const focusPlan = buildFocusPlan(state.attempts, now);
   const todayAttempts = state.attempts.filter((a) => localDateKey(new Date(a.completedAt)) === todayKey);
   const doneToday = state.sessions.some(
     (s) => s.completedAt && localDateKey(new Date(s.completedAt)) === todayKey,
@@ -362,6 +364,78 @@ function HomeInner() {
         <p className="s15-muted" style={{ marginBottom: 0 }}>
           {DAILY_MIX_DOMAINS.map((domain) => domainLabel(locale, domain as KnownDomain)).join(' · ')}
         </p>
+      </Card>
+
+      <Card testId="focus-plan" style={{ marginBottom: layout.spacing.md }}>
+        <h2 style={{ fontSize: 24 }}>🎯 {tr('focusPlanTitle')}</h2>
+        <p className="s15-muted" style={{ fontSize: 20, marginBottom: 10 }}>
+          {tr('focusPlanHint')}
+        </p>
+        <ol
+          style={{
+            listStyle: 'none',
+            padding: 0,
+            margin: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
+          {focusPlan.focus.map((item, index) => (
+            <li key={item.id} data-testid={`focus-item-${index}`} style={{ fontSize: 22 }}>
+              <div className="s15-row" style={{ justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontWeight: 700 }}>{index + 1}. {item.title[locale]}</span>
+                <span className="s15-chip">{domainLabel(locale, item.domain as KnownDomain)}</span>
+              </div>
+              <p className="s15-muted" style={{ fontSize: 19, margin: '4px 0 0' }}>
+                {item.reason[locale]}
+              </p>
+            </li>
+          ))}
+        </ol>
+        <h2 style={{ fontSize: 24, marginTop: 18 }}>🗓️ {tr('weekPlanTitle')}</h2>
+        <p className="s15-muted" style={{ fontSize: 20, marginBottom: 10 }}>
+          {tr('weekPlanHint')}
+        </p>
+        <ul
+          style={{
+            listStyle: 'none',
+            padding: 0,
+            margin: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+          }}
+        >
+          {focusPlan.days.map((day) => {
+            const date = new Date(now);
+            date.setDate(now.getDate() + day.dayOffset);
+            const label =
+              day.dayOffset === 0
+                ? tr('planToday')
+                : day.dayOffset === 1
+                  ? tr('planTomorrow')
+                  : date.toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short' });
+            return (
+              <li
+                key={day.dayOffset}
+                data-testid={`plan-day-${day.dayOffset}`}
+                style={{
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: layout.radius,
+                  padding: '10px 14px',
+                  fontSize: 20,
+                }}
+              >
+                <div className="s15-row" style={{ justifyContent: 'space-between', gap: 8 }}>
+                  <strong>{label}</strong>
+                  <span className="s15-muted">{tr('planMinutes', { n: day.minutes })}</span>
+                </div>
+                <div>{day.focusTitles.map((title) => title[locale]).join(' · ')}</div>
+              </li>
+            );
+          })}
+        </ul>
       </Card>
 
       <nav aria-label="More" className="s15-grid-2">

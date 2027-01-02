@@ -110,55 +110,53 @@ describe('session planner', () => {
     expect(plan.steps[0]!.rounds).toBe(
       makeDailyMix(plan.steps[0]!.variant!, plan.steps[0]!.picks).rounds,
     );
-    expect(plan.steps[0]!.picks?.cameras).toHaveLength(4);
+    expect(plan.steps[0]!.picks?.cameras).toHaveLength(6);
     expect(plan.steps[0]!.picks?.thinking?.memory).toBeTruthy();
     expect(GAME_BY_ID.get('daily-mix')).toBeDefined();
     expect(ALL_GAMES.some((g) => g.id === 'daily-mix')).toBe(true);
   });
 
-  it('each daily mix asks 1–3 questions per game and rotates four camera rounds', () => {
+  it('each daily mix is a long session: two games per skill area and six camera rounds', () => {
     const gamesToday = new Set<string>();
     for (let variant = 0; variant < 8; variant++) {
       const schedule = dailyMixSchedule(variant);
-      expect(schedule.length).toBeGreaterThanOrEqual(20);
-      expect(schedule.length).toBeLessThanOrEqual(28);
+      expect(schedule.length).toBeGreaterThanOrEqual(60);
       const motorRounds = schedule.filter((r) => r.game.domain === 'motor');
-      expect(motorRounds).toHaveLength(4);
-      expect(new Set(motorRounds.map((r) => r.game.id)).size).toBe(4);
-      // Every thinking skill area appears once.
+      expect(motorRounds).toHaveLength(6);
+      expect(new Set(motorRounds.map((r) => r.game.id)).size).toBe(6);
+      // Every thinking skill area appears.
       const domains = new Set(schedule.map((r) => r.game.domain));
       expect([...domains].sort()).toEqual([...DAILY_MIX_DOMAINS].sort());
-      // A game's questions come in a row, so its set is 2–3 questions.
-      for (let i = 0; i < schedule.length; ) {
-        let j = i;
-        while (j < schedule.length && schedule[j]!.game.id === schedule[i]!.game.id) j++;
-        const len = j - i;
-        const longGame = ['card-pairs', 'shopping-list', 'warm-up'].includes(schedule[i]!.game.id);
-        if (schedule[i]!.game.domain !== 'motor' && !longGame) {
-          expect(len).toBeGreaterThanOrEqual(2);
-          expect(len).toBeLessThanOrEqual(3);
-        }
-        i = j;
+      // Each thinking skill area brings two different games.
+      const thinkingGames = new Map<string, Set<string>>();
+      for (const round of schedule) {
+        if (round.game.domain === 'motor') continue;
+        const set = thinkingGames.get(round.game.domain) ?? new Set<string>();
+        set.add(round.game.id);
+        thinkingGames.set(round.game.domain, set);
       }
+      for (const [, set] of thinkingGames) expect(set.size).toBe(2);
+      // The basic marigold game is not in daily sessions.
+      expect(schedule.some((r) => r.game.id === 'quick-tap')).toBe(false);
       gamesToday.add(schedule.map((r) => r.game.id).join(','));
     }
     // Different variants really do give different sets of games.
     expect(gamesToday.size).toBeGreaterThan(4);
   });
 
-  it('gives a new player the 64-round level check first: 60 questions and four hand rounds', () => {
+  it('gives a new player the 104-round level check first: 100 questions and four hand rounds', () => {
     const plan = buildSessionPlan({ now: NOW, rng: createRng(42), attempts: [] });
     expect(plan.steps.map((s) => s.kind)).toEqual(['game', 'recap']);
     expect(plan.steps[0]!.gameId).toBe('level-check');
     expect(plan.steps[0]!.rounds).toBe(levelCheck.rounds);
     expect(levelCheck.rounds).toBe(LEVEL_CHECK_QUESTIONS + LEVEL_CHECK_CAMERA_ROUNDS);
-    expect(levelCheck.rounds).toBeGreaterThan(50);
-    expect(levelCheck.rounds).toBe(64);
+    expect(levelCheck.rounds).toBeGreaterThan(90);
+    expect(levelCheck.rounds).toBe(104);
     expect(GAME_BY_ID.get('level-check')).toBeDefined();
     expect(SLOT_GAMES.some((g) => g.id === 'level-check')).toBe(false);
   });
 
-  it('the level check asks each of ten question types six times and adds four hand camera rounds', () => {
+  it('the level check asks each of ten question types ten times and adds four hand camera rounds', () => {
     const rng = createRng('check');
     const typeCounts: Record<string, number> = {};
     const domainCounts: Record<string, number> = {};
@@ -191,8 +189,8 @@ describe('session planner', () => {
       expect(count).toBeGreaterThanOrEqual(4);
       if (domain === 'motor') expect(count).toBe(LEVEL_CHECK_CAMERA_ROUNDS);
     }
-    // The 64 rounds cover all ten question types; camera rounds are never together.
-    expect(played).toHaveLength(64);
+    // The 104 rounds cover all ten question types; camera rounds are never together.
+    expect(played).toHaveLength(104);
     for (let i = 1; i < played.length; i++) {
       expect(played[i] === 'motor' && played[i - 1] === 'motor').toBe(false);
     }

@@ -4,6 +4,7 @@ import {
   createRng,
   localDateKey,
   recommendedLevels,
+  vectorSummary,
   type Domain,
   type SessionPlan,
 } from '@sharp15/core';
@@ -31,7 +32,15 @@ export function startingLevels(
   fallback = 3,
   now = new Date(),
 ): Record<Domain, number> {
-  return recommendedLevels(attempts, now, fallback);
+  // A skill area with no history yet starts near the player's overall level,
+  // not at the easy beginner level, so one strong area lifts the whole session.
+  const summary = vectorSummary(attempts, now);
+  const nextLevels = Object.values(summary.tests).map((test) => test.nextLevel);
+  const overall =
+    nextLevels.length > 0
+      ? Math.max(fallback, Math.round(nextLevels.reduce((a, b) => a + b, 0) / nextLevels.length))
+      : fallback;
+  return recommendedLevels(attempts, now, overall);
 }
 
 /** The level check starts every skill area in the middle; other games use history. */

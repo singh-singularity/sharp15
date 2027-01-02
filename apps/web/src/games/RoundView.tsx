@@ -2429,6 +2429,93 @@ function StandView({ round, onResult }: ViewProps) {
   );
 }
 
+/* --------------------------------- tap in order ----------------------------- */
+
+function OrderView({ round, onResult }: ViewProps) {
+  const { locale, tr, speak } = useRoundCtx();
+  const [next, setNext] = useState(1);
+  const startRef = useRef(now());
+  const spend = useDone();
+  const spokeRef = useRef(false);
+
+  useEffect(() => {
+    if (spokeRef.current) return;
+    spokeRef.current = true;
+    speak(round.prompt[locale]);
+    startRef.current = now();
+  }, [locale, round, speak]);
+
+  const tap = (value: number) => {
+    if (value <= 0) return;
+    if (value !== next) {
+      if (spend()) {
+        onResult({
+          correct: false,
+          reactionMs: Math.round(now() - startRef.current),
+          extra: { count: round.count, at: next, tapped: value },
+        });
+      }
+      return;
+    }
+    if (next >= round.count) {
+      if (spend()) {
+        onResult({
+          correct: true,
+          reactionMs: Math.round(now() - startRef.current),
+          extra: { count: round.count },
+        });
+      }
+      return;
+    }
+    setNext(next + 1);
+  };
+
+  return (
+    <div data-testid="round" data-kind="order">
+      <p style={{ fontSize: 24, fontWeight: 700, marginBottom: 6 }}>{round.prompt[locale]}</p>
+      <p
+        data-testid="order-next"
+        style={{ fontSize: 26, fontWeight: 800, color: colors.teal, marginBottom: 10 }}
+      >
+        {tr('tapNext', { n: next })}
+      </p>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${round.size}, minmax(0, 1fr))`,
+          gap: 12,
+          maxWidth: round.size === 2 ? 340 : 460,
+          margin: '0 auto',
+        }}
+      >
+        {round.cells.map((value: number, index: number) => (
+          <button
+            key={index}
+            type="button"
+            data-testid={`order-cell-${index}`}
+            disabled={value <= 0}
+            aria-label={value > 0 ? `Number ${value}` : 'Empty'}
+            onClick={() => tap(value)}
+            style={{
+              aspectRatio: '1 / 1',
+              minHeight: 76,
+              borderRadius: layout.radius,
+              border: `${layout.borderWidth}px solid ${value > 0 ? colors.border : 'transparent'}`,
+              background: value > 0 ? colors.surface : 'transparent',
+              color: colors.teal,
+              fontSize: round.size === 2 ? 64 : 50,
+              fontWeight: 800,
+              cursor: value > 0 ? 'pointer' : 'default',
+            }}
+          >
+            {value > 0 ? value : ''}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* --------------------------------- root view -------------------------------- */
 
 export function RoundView({
@@ -2446,6 +2533,8 @@ export function RoundView({
   switch (round?.kind) {
     case 'choice':
       return <ChoiceView {...props} />;
+    case 'order':
+      return <OrderView {...props} />;
     case 'target':
       return <TargetView {...props} />;
     case 'multi-select':

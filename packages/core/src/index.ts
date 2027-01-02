@@ -23,4 +23,6 @@ export * from './games/spatial';
 export * from './games/language';
 export * from './games/hearing';
 export * from './games/motor';
+export * from './games/handEye';
 export * from './games/dailyMix';
+export * from './focusPlan';

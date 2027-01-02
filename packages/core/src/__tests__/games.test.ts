@@ -56,6 +56,14 @@ function validateRound(gameId: string, round: any): void {
       }
       break;
     }
+    case 'order': {
+      nonEmpty(round.prompt);
+      expect([2, 3]).toContain(round.size);
+      expect(round.cells).toHaveLength(round.size * round.size);
+      const values = round.cells.filter((n: number) => n > 0).sort((a: number, b: number) => a - b);
+      expect(values).toEqual(Array.from({ length: round.count }, (_, i) => i + 1));
+      break;
+    }
     case 'stroop': {
       const expected = round.ask === 'ink' ? round.ink : round.word;
       expect(round.options[round.correctIndex].key).toBe(expected);

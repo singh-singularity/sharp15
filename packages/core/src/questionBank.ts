@@ -7,8 +7,8 @@ import { numericChoice, option } from './games/util';
 /**
  * Gerijoy question bank.
  *
- * The bank holds 10 question types × 10 difficulty levels × 100 variants =
- * 10,000 questions. Questions are generated from fixed templates with a seed
+ * The bank holds 10 question types × 10 difficulty levels × 500 variants =
+ * 50,000 questions. Questions are generated from fixed templates with a seed
  * built from the type, level and variant, so the same id always gives the same
  * question and nothing extra needs to ship in the static bundle.
  *
@@ -49,7 +49,7 @@ export const BANK_TYPES: readonly BankType[] = [
 ];
 
 export const BANK_LEVELS = 10;
-export const BANK_VARIANTS = 100;
+export const BANK_VARIANTS = 500;
 export const QUESTION_BANK_SIZE = BANK_TYPES.length * BANK_LEVELS * BANK_VARIANTS;
 
 export interface BankQuestion extends ChoiceRound {
@@ -138,7 +138,7 @@ function numberChoices(prompt: Localized, answer: number, rng: Rng, spread: numb
 /* ------------------------------ 1. number recall ---------------------------- */
 
 function numberRecall(level: number, rng: Rng): ChoiceRound {
-  const length = 3 + Math.floor((level - 1) / 2); // 3 digits at level 1 → 7 at level 9+
+  const length = 3 + Math.floor(level / 2); // 3 digits at level 1 → 8 at level 10
   const digits: number[] = [];
   digits.push(rng.int(1, 9));
   for (let i = 1; i < length; i++) digits.push(rng.int(0, 9));
@@ -162,7 +162,7 @@ function numberRecall(level: number, rng: Rng): ChoiceRound {
     add(digits.map((d, i) => (i === 0 ? rng.int(1, 9) : (d + rng.int(1, 9)) % 10)).join(''));
   }
   const base = textChoice(loc('Which number did you see?', 'आपने कौन-सी संख्या देखी थी?'), correct, wrongs, rng);
-  return { ...base, display: digits.join(' '), revealMs: Math.max(1500, 4200 - (level - 1) * 250) };
+  return { ...base, display: digits.join(' '), revealMs: Math.max(1400, 4200 - (level - 1) * 260) };
 }
 
 /* -------------------------------- 2. tile count ----------------------------- */
@@ -225,12 +225,22 @@ function mathsQuestion(level: number, rng: Rng): { prompt: Localized; answer: nu
     if (pick === 2) return times(rng.int(6, 9), rng.int(6, 9));
     return divide(rng.int(2, 6) * rng.int(3, 9), rng.int(2, 6));
   }
-  const pick = rng.int(0, 3);
-  if (pick === 0) return times(rng.int(11, 19), rng.int(4, 9));
-  if (pick === 1) return plus(rng.int(140, 480), rng.int(90, 360));
-  if (pick === 2) return minus(rng.int(210, 600), rng.int(65, 190));
-  const divisor = rng.int(6, 12);
-  return divide(divisor * rng.int(5, 14), divisor);
+  const pick = rng.int(0, 4);
+  if (pick === 0) return times(rng.int(12, 29), rng.int(4, 9));
+  if (pick === 1) return plus(rng.int(240, 680), rng.int(130, 490));
+  if (pick === 2) return minus(rng.int(320, 900), rng.int(90, 280));
+  if (pick === 3) {
+    const divisor = rng.int(6, 12);
+    return divide(divisor * rng.int(5, 14), divisor);
+  }
+  // Two steps in one: multiply, then add.
+  const a = rng.int(6, 14);
+  const b = rng.int(5, 9);
+  const c = rng.int(12, 60);
+  return {
+    prompt: loc(`What is ${a} × ${b} + ${c}?`, `${a} × ${b} + ${c} कितना है?`),
+    answer: a * b + c,
+  };
 }
 
 function quickMaths(level: number, rng: Rng): ChoiceRound {
@@ -265,15 +275,21 @@ function missingNumber(level: number, rng: Rng): ChoiceRound {
     answer = rng.int(2, 9);
     prompt = loc(`${factor} × ? = ${factor * answer}. What is the missing number?`, `${factor} × ? = ${factor * answer}। खाली जगह में कौन-सी संख्या आएगी?`);
   } else {
-    if (rng.chance(0.5)) {
+    const kind = rng.int(0, 2);
+    if (kind === 0) {
       const factor = rng.int(4, 9);
-      answer = rng.int(4, 12);
+      answer = rng.int(5, 15);
       prompt = loc(`${factor} × ? = ${factor * answer}. What is the missing number?`, `${factor} × ? = ${factor * answer}। खाली जगह में कौन-सी संख्या आएगी?`);
-    } else {
-      const a = rng.int(25, 70);
-      const b = rng.int(15, 50);
-      answer = rng.int(12, 60);
+    } else if (kind === 1) {
+      const a = rng.int(35, 90);
+      const b = rng.int(20, 70);
+      answer = rng.int(18, 85);
       prompt = loc(`(${a} + ${b}) + ? = ${a + b + answer}. What is the missing number?`, `(${a} + ${b}) + ? = ${a + b + answer}। खाली जगह में कौन-सी संख्या आएगी?`);
+    } else {
+      const total = rng.int(160, 420);
+      const part = rng.int(45, total - 40);
+      answer = total - part;
+      prompt = loc(`${total} − ? = ${part}. What is the missing number?`, `${total} − ? = ${part}। खाली जगह में कौन-सी संख्या आएगी?`);
     }
   }
   return numberChoices(prompt, answer, rng, Math.max(2, Math.round(answer * 0.3)), 0);
@@ -411,6 +427,23 @@ const OPPOSITE_PAIRS: readonly WordPair[] = [
   { a: loc('win', 'जीत'), b: loc('lose', 'हार') },
   { a: loc('morning', 'सुबह'), b: loc('evening', 'शाम') },
   { a: loc('question', 'सवाल'), b: loc('answer', 'जवाब') },
+  { a: loc('give', 'देना'), b: loc('take', 'लेना') },
+  { a: loc('come', 'आना'), b: loc('go', 'जाना') },
+  { a: loc('talk', 'बोलना'), b: loc('listen', 'सुनना') },
+  { a: loc('remember', 'याद रखना'), b: loc('forget', 'भूलना') },
+  { a: loc('early', 'जल्दी'), b: loc('late', 'देर') },
+  { a: loc('easy', 'आसान'), b: loc('difficult', 'कठिन') },
+  { a: loc('same', 'एक जैसा'), b: loc('different', 'अलग') },
+  { a: loc('begin', 'शुरू करना'), b: loc('finish', 'पूरा करना') },
+  { a: loc('sweet', 'मीठा'), b: loc('sour', 'खट्टा') },
+  { a: loc('summer', 'गर्मी'), b: loc('winter', 'सर्दी') },
+  { a: loc('save', 'बचाना'), b: loc('spend', 'खर्च करना') },
+  { a: loc('love', 'प्यार'), b: loc('hate', 'नफ़रत') },
+  { a: loc('often', 'अक्सर'), b: loc('rarely', 'कभी-कभार') },
+  { a: loc('always', 'हमेशा'), b: loc('never', 'कभी नहीं') },
+  { a: loc('wide', 'चौड़ा'), b: loc('narrow', 'पतला') },
+  { a: loc('rough', 'खुरदुरा'), b: loc('smooth', 'चिकना') },
+  { a: loc('brave', 'बहादुर'), b: loc('afraid', 'डरपोक') },
 ];
 
 function opposites(level: number, rng: Rng): ChoiceRound {
@@ -599,7 +632,7 @@ function build(typeId: BankTypeId, level: number, rng: Rng): ChoiceRound {
   }
 }
 
-/** One question from the 10,000-question bank. Same id always gives the same card. */
+/** One question from the 50,000-question bank. Same id always gives the same card. */
 export function bankQuestion(typeId: BankTypeId, level: number, variant: number): BankQuestion {
   const lvl = clampLevel(level);
   const v = clampVariant(variant);
@@ -634,6 +667,7 @@ export function bankGame(typeId: BankTypeId, rounds = 3): GameDefinition<BankQue
       'Answer the questions. They get a little harder when you do well and easier when you need help.',
       'सवालों के जवाब दीजिए। अच्छा करने पर सवाल थोड़े कठिन होंगे और ज़रूरत पड़ने पर आसान।',
     ),
+    fastMs: meta.fastMs,
     createRound(level, rng, trial) {
       const bankLevel = Math.min(BANK_LEVELS, Math.max(1, Math.ceil(level / 2)));
       const variant = (rng.int(0, BANK_VARIANTS - 1) + trial * 13) % BANK_VARIANTS;
@@ -656,7 +690,7 @@ export const BANK_GAME_BY_ID: ReadonlyMap<string, GameDefinition<BankQuestion>> 
 
 let cachedBank: BankQuestion[] | null = null;
 
-/** The full list of 10,000 questions, built once and kept in memory. */
+/** The full list of 50,000 questions, built once and kept in memory. */
 export function buildQuestionBank(): BankQuestion[] {
   if (cachedBank) return cachedBank;
   const out: BankQuestion[] = [];

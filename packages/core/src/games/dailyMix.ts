@@ -27,7 +27,8 @@ import type {
   Rng,
   ScoreMeta,
 } from '../types';
-import { quickTap, spotTheMatch } from './speed';
+import { spotTheMatch } from './speed';
+import { tapInOrder } from './handEye';
 import { cardPairs, lightTiles, shoppingList } from './memory';
 import { rangoliRepeat, whatComesNext } from './pattern';
 import { colourWord, findTheFruit, oddOneOut } from './attention';
@@ -61,71 +62,71 @@ const THINKING_POOLS: ReadonlyArray<{ domain: Domain; slots: readonly MixSlot[] 
   {
     domain: 'speed',
     slots: [
-      { game: spotTheMatch, questions: 3 },
-      { game: quickTap, questions: 3 },
-      bankSlot('bank-tile-count'),
+      { game: spotTheMatch, questions: 6 },
+      bankSlot('bank-tile-count', 6),
     ],
   },
   {
     domain: 'logic',
     slots: [
-      { game: mentalMaths, questions: 3 },
-      { game: bazaarMaths, questions: 2 },
-      { game: sortByRule, questions: 3 },
-      bankSlot('bank-quick-maths'),
-      bankSlot('bank-missing-number'),
+      { game: mentalMaths, questions: 5 },
+      { game: bazaarMaths, questions: 4 },
+      { game: sortByRule, questions: 4 },
+      bankSlot('bank-quick-maths', 6),
+      bankSlot('bank-missing-number', 6),
     ],
   },
   {
     domain: 'memory',
     slots: [
-      { game: lightTiles, questions: 3 },
+      { game: lightTiles, questions: 4 },
       { game: cardPairs, questions: 1 },
       { game: shoppingList, questions: 1 },
-      bankSlot('bank-number-recall'),
+      bankSlot('bank-number-recall', 6),
     ],
   },
   {
     domain: 'language',
     slots: [
-      { game: wordJumble, questions: 2 },
-      { game: readAndRecall, questions: 2 },
-      bankSlot('bank-opposites'),
+      { game: wordJumble, questions: 4 },
+      { game: readAndRecall, questions: 3 },
+      bankSlot('bank-opposites', 6),
     ],
   },
   {
     domain: 'attention',
     slots: [
-      { game: findTheFruit, questions: 3 },
-      { game: colourWord, questions: 3 },
-      { game: oddOneOut, questions: 3 },
-      bankSlot('bank-odd-emoji'),
+      { game: findTheFruit, questions: 5 },
+      { game: colourWord, questions: 6 },
+      { game: oddOneOut, questions: 5 },
+      { game: tapInOrder, questions: 6 },
+      bankSlot('bank-odd-emoji', 6),
     ],
   },
   {
     domain: 'pattern',
     slots: [
-      { game: whatComesNext, questions: 3 },
-      { game: rangoliRepeat, questions: 2 },
-      bankSlot('bank-number-series'),
-      bankSlot('bank-symbol-pattern'),
+      { game: whatComesNext, questions: 5 },
+      { game: rangoliRepeat, questions: 3 },
+      bankSlot('bank-number-series', 6),
+      bankSlot('bank-symbol-pattern', 6),
     ],
   },
   {
     domain: 'spatial',
     slots: [
-      { game: routeRecall, questions: 2 },
-      { game: mirrorImage, questions: 3 },
-      bankSlot('bank-mirror-shape'),
+      { game: routeRecall, questions: 3 },
+      { game: mirrorImage, questions: 4 },
+      bankSlot('bank-mirror-shape', 6),
     ],
   },
   {
     domain: 'hearing',
     slots: [
-      { game: listenAnswer, questions: 2 },
-      { game: whichToneFirst, questions: 2 },
-      { game: soundMatch, questions: 2 },
-      bankSlot('bank-listen-maths'),
+      { game: listenAnswer, questions: 4 },
+      { game: whichToneFirst, questions: 4 },
+      { game: soundMatch, questions: 4 },
+      bankSlot('bank-listen-maths', 6),
     ],
   },
 ];
@@ -141,7 +142,7 @@ const CAMERA_SLOTS: readonly MixSlot[] = [
   { game: sitToStand, questions: 1 },
 ];
 
-export const DAILY_MIX_CAMERA_ROUNDS = 4;
+export const DAILY_MIX_CAMERA_ROUNDS = 6;
 
 /** Skill areas covered by the daily mix, in the order they first appear. */
 export const DAILY_MIX_DOMAINS: readonly Domain[] = [
@@ -182,12 +183,22 @@ export function dailyMixSchedule(variant: number, picks?: DailyMixPicks): MixRou
   const v = Math.abs(Math.trunc(variant));
   const blocks: MixRoundSpec[][] = THINKING_POOLS.map((pool, areaIndex) => {
     const wanted = picks?.thinking?.[pool.domain];
-    const chosen = wanted ? pool.slots.find((s) => s.game.id === wanted) : undefined;
-    const slot = chosen ?? pool.slots[pickIndex(v, areaIndex, pool.slots.length)]!;
-    return Array.from({ length: slot.questions }, (_, q) => ({
-      game: slot.game,
-      innerTrial: slot.trial ?? q,
-    }));
+    const wantedIdx = wanted ? pool.slots.findIndex((s) => s.game.id === wanted) : -1;
+    const primaryIdx = wantedIdx >= 0 ? wantedIdx : pickIndex(v, areaIndex, pool.slots.length);
+    const chosenSlots: MixSlot[] = [pool.slots[primaryIdx]!];
+    // Two different games per skill area each day, so a session shows many
+    // more game types and runs longer (about 15 minutes).
+    if (pool.slots.length > 1) {
+      const step = 1 + (v % (pool.slots.length - 1));
+      const secondIdx = (primaryIdx + step) % pool.slots.length;
+      chosenSlots.push(pool.slots[secondIdx]!);
+    }
+    return chosenSlots.flatMap((slot) =>
+      Array.from({ length: slot.questions }, (_, q) => ({
+        game: slot.game,
+        innerTrial: slot.trial ?? q,
+      })),
+    );
   });
   const rotated: MixRoundSpec[] = Array.from({ length: DAILY_MIX_CAMERA_ROUNDS }, (_, i) => {
     const slot = CAMERA_SLOTS[pickIndex(v, i * 2, CAMERA_SLOTS.length)]!;
@@ -210,18 +221,28 @@ export function dailyMixSchedule(variant: number, picks?: DailyMixPicks): MixRou
     cameras = [...chosen, ...fill].slice(0, DAILY_MIX_CAMERA_ROUNDS);
   }
   const rounds: MixRoundSpec[] = [];
+  // Spread the six camera rounds through the session so the body moves often.
+  const cameraBlocks = new Set([0, 1, 3, 4, 6, 7]);
+  let cameraIndex = 0;
   blocks.forEach((block, i) => {
     rounds.push(...block);
-    // A camera round after every second thinking block keeps the body moving.
-    if (i % 2 === 1) rounds.push(cameras[Math.floor(i / 2)]!);
+    if (cameraBlocks.has(i) && cameras[cameraIndex]) {
+      rounds.push(cameras[cameraIndex]!);
+      cameraIndex += 1;
+    }
   });
+  // Any camera rounds left over (for example a short pool) go at the end.
+  while (cameraIndex < cameras.length) {
+    rounds.push(cameras[cameraIndex]!);
+    cameraIndex += 1;
+  }
   return rounds;
 }
 
 /**
  * The recommender's picks for one Daily Mix: in each thinking skill area the
  * game that needs practice most (weak score or not played for a while), and
- * the four camera exercises with the highest need. Ties rotate with `variant`.
+ * the six camera exercises with the highest need. Ties rotate with `variant`.
  */
 export function recommendPicks(
   attempts: readonly AttemptRecord[],
@@ -255,8 +276,8 @@ export function recommendPicks(
 }
 
 /** Questions asked for each of the ten question types in the first test. */
-export const LEVEL_CHECK_PER_TYPE = 6;
-/** 10 question types × 6 questions = 60 questions in the first test. */
+export const LEVEL_CHECK_PER_TYPE = 10;
+/** 10 question types × 10 questions = 100 questions in the first test. */
 export const LEVEL_CHECK_QUESTIONS = BANK_TYPES.length * LEVEL_CHECK_PER_TYPE;
 /** Hand-shape camera rounds in the first session, so it shows the camera too. */
 export const LEVEL_CHECK_CAMERA_ROUNDS = 4;
@@ -280,9 +301,9 @@ const LEVEL_CHECK_CAMERA_SLOTS: readonly MixSlot[] = [
 ];
 
 /**
- * First-test rounds take turns across the ten question types, six questions
- * each (60 questions). One hand camera round comes in after every fifteen
- * thinking rounds, so the first session also shows the hand games: 64 rounds in all.
+ * First-test rounds take turns across the ten question types, ten questions
+ * each (100 questions). One hand camera round comes in after every 25 thinking
+ * rounds, so the first session also shows the hand games: 104 rounds in all.
  */
 function levelCheckSchedule(): CheckEntry[] {
   const thinking: CheckEntry[] = [];
@@ -309,8 +330,6 @@ const LEVEL_CHECK_ENTRIES = levelCheckSchedule();
 
 interface TypeAdaptState {
   level: number;
-  /** Slow correct answers in a row. Two of them raise the level by one. */
-  good: number;
 }
 
 const levelCheckState = new Map<BankTypeId, TypeAdaptState>();
@@ -322,36 +341,28 @@ function resetLevelCheckState(): void {
 function typeState(typeId: BankTypeId): TypeAdaptState {
   let state = levelCheckState.get(typeId);
   if (!state) {
-    state = { level: FIRST_TEST_START_LEVEL, good: 0 };
+    state = { level: FIRST_TEST_START_LEVEL };
     levelCheckState.set(typeId, state);
   }
   return state;
 }
 
 /**
- * Live adaptation for one question type: a quick right answer raises that
- * type's level at once, two slower right answers raise it, and a miss lowers
- * it. Other question types keep their own level.
+ * Live adaptation for one question type, using both accuracy and speed:
+ * - quick right answer: +2 levels at once
+ * - slower right answer: +1 level
+ * - wrong answer: -1 level
+ * Other question types keep their own level.
  */
 function recordTypeAnswer(typeId: BankTypeId, correct: boolean, reactionMs?: number): void {
   const state = typeState(typeId);
   if (!correct) {
     state.level = Math.max(1, state.level - 1);
-    state.good = 0;
     return;
   }
   const fast =
     typeof reactionMs === 'number' && reactionMs > 0 && reactionMs <= bankType(typeId).fastMs;
-  if (fast) {
-    state.level = Math.min(BANK_LEVELS, state.level + 1);
-    state.good = 0;
-    return;
-  }
-  state.good += 1;
-  if (state.good >= 2) {
-    state.level = Math.min(BANK_LEVELS, state.level + 1);
-    state.good = 0;
-  }
+  state.level = Math.min(BANK_LEVELS, state.level + (fast ? 2 : 1));
 }
 
 function checkDomainAt(trial: number): Domain {
@@ -479,8 +490,8 @@ export function makeDailyMix(variant: number, picks?: DailyMixPicks): GameDefini
     inputs: ['touch', 'voice', 'camera', 'audio'],
     title: loc('Daily Mix', 'डेली मिक्स'),
     instructions: loc(
-      'One mixed session: memory, speed, words, numbers, patterns, listening, hand shapes, finger tracing and sit-to-stand on camera. Each game asks a few questions in a row. Move slowly. Use a sturdy chair for standing. Stop if anything hurts.',
-      'एक मिला-जुला सत्र: याददाश्त, रफ़्तार, शब्द, हिसाब, पैटर्न, सुनना, कैमरे पर हाथ की मुद्रा, उँगली से आकार बनाना और कुर्सी से खड़े होना। हर खेल में एक के बाद एक कुछ सवाल आते हैं। धीरे-धीरे कीजिए। खड़े होने के लिए मज़बूत कुर्सी रखिए। कहीं दर्द हो तो रुक जाइए।',
+      'A longer mixed session, about 15 minutes: memory, speed, hand-eye scanning, words, numbers, patterns, listening, hand shapes, finger tracing and sit-to-stand on camera. Each skill area brings two different games, with several questions in a row. Move slowly. Use a sturdy chair for standing. Stop if anything hurts.',
+      'लगभग 15 मिनट का लंबा मिला-जुला सत्र: याददाश्त, रफ़्तार, आँख-हाथ से खोजना, शब्द, हिसाब, पैटर्न, सुनना, कैमरे पर हाथ की मुद्रा, उँगली से आकार बनाना और कुर्सी से खड़े होना। हर कौशल क्षेत्र में दो अलग खेल आते हैं, हर खेल में एक के बाद एक कई सवाल। धीरे-धीरे कीजिए। खड़े होने के लिए मज़बूत कुर्सी रखिए। कहीं दर्द हो तो रुक जाइए।',
     ),
   });
 }
@@ -489,8 +500,8 @@ export function makeDailyMix(variant: number, picks?: DailyMixPicks): GameDefini
 export const dailyMix: GameDefinition<any> = makeDailyMix(0);
 
 /**
- * First-ever session: 60 questions across ten question types from the
- * 10,000-question bank, plus four hand rounds on camera (64 rounds). Each
+ * First-ever session: 100 questions across ten question types from the
+ * 50,000-question bank, plus four hand rounds on camera (104 rounds). Each
  * type adapts after every answer: quick right answers raise that type's
  * level, slower right answers raise it after two in a row, and a miss lowers
  * it. The next round of that type is then built at its new level.
@@ -504,8 +515,8 @@ export const levelCheck: GameDefinition<any> = {
   ladder: { upStreak: 1, downStreak: 1, fastBonus: 1, upStep: 1, downStep: 1, min: 1, max: 20 },
   title: loc('Find your level', 'अपना स्तर जानिए'),
   instructions: loc(
-    'Your first session is a longer level check: 60 questions across ten question types, plus four hand shapes on camera. Each answer changes the next question for that type. Quick right answers make it a little harder. A miss makes it easier. Take your time. Stop if anything hurts.',
-    'आपका पहला सत्र एक लंबा स्तर परीक्षण है: दस तरह के सवालों के 60 सवाल और कैमरे पर चार हाथ की मुद्राएँ। हर जवाब उसी तरह के अगले सवाल को बदलता है। जल्दी सही जवाब दें तो सवाल थोड़ा कठिन हो जाता है। एक गलत जवाब से आसान हो जाता है। आराम से कीजिए। कहीं दर्द हो तो रुक जाइए।',
+    'Your first session is a longer level check: 100 questions across ten question types, plus four hand shapes on camera. Each answer changes the next question for that type. A quick right answer jumps two levels, a slower right answer moves up one, and a miss makes it easier. Take your time. Stop if anything hurts.',
+    'आपका पहला सत्र एक लंबा स्तर परीक्षण है: दस तरह के सवालों के 100 सवाल और कैमरे पर चार हाथ की मुद्राएँ। हर जवाब उसी तरह के अगले सवाल को बदलता है। जल्दी सही जवाब से दो स्तर ऊपर, धीमे सही जवाब से एक स्तर ऊपर, और गलत जवाब से आसान। आराम से कीजिए। कहीं दर्द हो तो रुक जाइए।',
   ),
   domainAt: checkDomainAt,
   createRound(_level, rng, trial) {
@@ -517,8 +528,9 @@ export const levelCheck: GameDefinition<any> = {
       return { ...round, mix };
     }
     const state = typeState(entry.typeId);
-    // Variant comes from the round's own random stream, so replays are identical.
-    const variant = rng.int(0, BANK_VARIANTS - 1);
+    // Variant comes from the round's own random stream and the trial number,
+    // so replays are identical and consecutive questions of one type differ.
+    const variant = (rng.int(0, BANK_VARIANTS - 1) + trial * 97) % BANK_VARIANTS;
     const q = bankQuestion(entry.typeId, state.level, variant);
     const mix: MixMeta = { gameId: entry.typeId, domain: entry.domain, title: entry.title };
     return {

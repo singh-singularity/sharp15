@@ -238,22 +238,22 @@ describe('next-day recommendation', () => {
     // Nothing was played for logic: a new game is chosen (not a null pick).
     expect(picks.thinking?.logic).toBeTruthy();
     expect(picks.cameras).toContain('sit-to-stand');
-    expect(picks.cameras).toHaveLength(4);
-    expect(new Set(picks.cameras).size).toBe(4);
+    expect(picks.cameras).toHaveLength(6);
+    expect(new Set(picks.cameras).size).toBe(6);
     expect(picks.cameras).not.toContain('mirror-the-pose');
   });
 
-  it('the schedule follows the picks and still has 4 different camera rounds', () => {
+  it('the schedule follows the picks and still has 6 different camera rounds', () => {
     const picks = recommendPicks(richAttempts(), NOW, 0);
     const schedule = dailyMixSchedule(3, picks);
     expect(schedule.some((r) => r.game.id === 'card-pairs')).toBe(true);
     const cameras = schedule.filter((r) => r.game.domain === 'motor');
-    expect(cameras).toHaveLength(4);
+    expect(cameras).toHaveLength(6);
     expect(cameras.map((r) => r.game.id)).toContain('sit-to-stand');
-    expect(new Set(cameras.map((r) => r.game.id)).size).toBe(4);
+    expect(new Set(cameras.map((r) => r.game.id)).size).toBe(6);
     // An unknown game id in the picks falls back to the normal rotation.
     const fallback = dailyMixSchedule(3, { thinking: { memory: 'no-such-game' }, cameras: ['nope'] });
-    expect(fallback.filter((r) => r.game.domain === 'motor')).toHaveLength(4);
+    expect(fallback.filter((r) => r.game.domain === 'motor')).toHaveLength(6);
   });
 
   it('makeDailyMix uses the picks and scoring keeps per-game tests', () => {

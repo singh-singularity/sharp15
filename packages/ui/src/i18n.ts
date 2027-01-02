@@ -93,9 +93,9 @@ export const en = {
 
   dailyMix: 'Daily Mix',
   levelCheckAbout:
-    'Your first session is a longer level check: 60 questions from 10 question types, plus 4 hand rounds on camera. Every answer changes the next question for that type, so the test fits you from the second question on.',
+    'Your first session is a longer level check: 100 questions from 10 question types, plus 4 hand rounds on camera. Every answer changes the next question for that type. A quick right answer jumps two levels, so the test fits you from the second question on.',
   dailyMixAbout:
-    'One mixed session: memory, speed, words, numbers, patterns, listening, hand shapes, finger tracing and sit-to-stand on camera.',
+    'A longer mixed session, about 15 minutes: memory, speed, hand-eye scanning, words, numbers, patterns, listening, hand shapes, finger tracing and sit-to-stand on camera. Each skill area brings two different games.',
   warmUp: 'Warm-up',
   game: 'Game',
   dualTask: 'Answer with fingers',
@@ -340,7 +340,7 @@ export const en = {
   feature2Body: 'The camera referee checks hand shapes on your device. Spoken answers are welcome.',
   feature3Title: 'Hindi and English',
   feature3Body: 'Switch language any time. Every instruction can be read aloud.',
-  feature4Title: '10,000 questions, your level',
+  feature4Title: '50,000 questions, your level',
   feature4Body:
     'The first test adapts after every answer: quick and right makes it a little harder, a miss makes it easier. Each question type keeps its own level.',
   privacyLink: 'Privacy',
@@ -357,6 +357,14 @@ export const en = {
   privacyBody5:
     'Gerijoy never claims to prevent, treat or diagnose dementia, hearing loss or any other condition.',
 
+  focusPlanTitle: '5 things for extra focus',
+  focusPlanHint: 'Based on your recent play. These five areas need a little more care this week.',
+  weekPlanTitle: 'Your 7-day plan',
+  weekPlanHint: 'About 15 minutes a day. Each day picks two of your five focus areas.',
+  planToday: 'Today',
+  planTomorrow: 'Tomorrow',
+  planMinutes: 'About {n} min',
+  tapNext: 'Next: {n}',
   firstLevelsTitle: 'Your starting levels',
   firstLevelsBody:
     'Gerijoy starts each question type at your level. Right answers make it a little harder, and a miss makes it easier.',
@@ -453,9 +461,9 @@ export const hi: Record<StringKey, string> = {
 
   dailyMix: 'डेली मिक्स',
   levelCheckAbout:
-    'आपका पहला सत्र एक लंबा स्तर परीक्षण है: दस तरह के सवालों के 60 सवाल और कैमरे पर चार हाथ के दौर। हर जवाब उसी तरह के अगले सवाल को बदलता है, इसलिए दूसरे सवाल से ही परीक्षण आपके लायक हो जाता है।',
+    'आपका पहला सत्र एक लंबा स्तर परीक्षण है: दस तरह के सवालों के 100 सवाल और कैमरे पर चार हाथ के दौर। हर जवाब उसी तरह के अगले सवाल को बदलता है। जल्दी सही जवाब से दो स्तर ऊपर, इसलिए दूसरे सवाल से ही परीक्षण आपके लायक हो जाता है।',
   dailyMixAbout:
-    'एक मिला-जुला सत्र: याददाश्त, रफ़्तार, शब्द, हिसाब, पैटर्न, सुनना, कैमरे पर हाथ की मुद्रा, उँगली से आकार बनाना और कुर्सी से खड़े होना।',
+    'लगभग 15 मिनट का लंबा मिला-जुला सत्र: याददाश्त, रफ़्तार, आँख-हाथ से खोजना, शब्द, हिसाब, पैटर्न, सुनना, कैमरे पर हाथ की मुद्रा, उँगली से आकार बनाना और कुर्सी से खड़े होना। हर कौशल क्षेत्र में दो अलग खेल आते हैं।',
   warmUp: 'वार्म-अप',
   game: 'खेल',
   dualTask: 'उँगलियों से जवाब',
@@ -697,7 +705,7 @@ export const hi: Record<StringKey, string> = {
   feature2Body: 'कैमरा रेफ़री आपकी हथेली की बनावट डिवाइस पर ही देखता है। बोलकर जवाब भी दे सकते हैं।',
   feature3Title: 'हिंदी और अंग्रेज़ी',
   feature3Body: 'भाषा कभी भी बदलिए। हर निर्देश सुनाया भी जा सकता है।',
-  feature4Title: '10,000 सवाल, आपका स्तर',
+  feature4Title: '50,000 सवाल, आपका स्तर',
   feature4Body:
     'पहला परीक्षण हर जवाब के बाद बदलता है: जल्दी और सही जवाब से सवाल थोड़ा कठिन, और एक गलत जवाब से आसान हो जाता है। हर तरह के सवाल का अपना स्तर रहता है।',
   privacyLink: 'निजता',
@@ -710,6 +718,14 @@ export const hi: Record<StringKey, string> = {
   privacyBody4: 'आप सेटिंग में कभी भी अपना सारा डेटा डाउनलोड या मिटा सकते हैं।',
   privacyBody5: 'Gerijoy डिमेंशिया, सुनने की कमी या किसी भी बीमारी को रोकने, ठीक करने या पहचानने का दावा कभी नहीं करता।',
 
+  focusPlanTitle: 'ज़्यादा ध्यान के लिए 5 चीज़ें',
+  focusPlanHint: 'आपके हाल के खेल के आधार पर। इस हफ़्ते इन पाँच क्षेत्रों पर थोड़ा ज़्यादा ध्यान दीजिए।',
+  weekPlanTitle: 'आपका 7 दिन का प्लान',
+  weekPlanHint: 'रोज़ लगभग 15 मिनट। हर दिन आपके पाँच फ़ोकस में से दो चुने जाते हैं।',
+  planToday: 'आज',
+  planTomorrow: 'कल',
+  planMinutes: 'लगभग {n} मिनट',
+  tapNext: 'अगला: {n}',
   firstLevelsTitle: 'आपके शुरुआती स्तर',
   firstLevelsBody:
     'Gerijoy हर तरह के सवाल आपके स्तर पर शुरू करता है। सही जवाब से सवाल थोड़ा कठिन, और गलत जवाब से आसान होता है।',

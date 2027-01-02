@@ -12,16 +12,16 @@ import {
   makeTrialEvent,
 } from '../index';
 
-describe('the 10,000-question bank', () => {
-  it('holds 10 types × 10 levels × 100 variants = 10,000 ready questions', () => {
+describe('the 50,000-question bank', () => {
+  it('holds 10 types × 10 levels × 500 variants = 50,000 ready questions', () => {
     expect(BANK_TYPES).toHaveLength(10);
     expect(BANK_LEVELS).toBe(10);
-    expect(BANK_VARIANTS).toBe(100);
-    expect(QUESTION_BANK_SIZE).toBe(10_000);
+    expect(BANK_VARIANTS).toBe(500);
+    expect(QUESTION_BANK_SIZE).toBe(50_000);
     const bank = buildQuestionBank();
-    expect(bank).toHaveLength(10_000);
-    expect(new Set(bank.map((q) => q.id)).size).toBe(10_000);
-  });
+    expect(bank).toHaveLength(50_000);
+    expect(new Set(bank.map((q) => q.id)).size).toBe(50_000);
+  }, 20_000);
 
   it('every question is a valid four-choice card in both languages', () => {
     for (const question of buildQuestionBank()) {
@@ -86,32 +86,32 @@ describe('the adaptive first test (level check)', () => {
     return levels;
   }
 
-  it('asks 64 rounds: 60 bank questions plus 4 hand camera rounds', () => {
-    expect(levelCheck.rounds).toBe(64);
+  it('asks 104 rounds: 100 bank questions plus 4 hand camera rounds', () => {
+    expect(levelCheck.rounds).toBe(104);
     const rng = createRng('count');
     const kinds: string[] = [];
     for (let trial = 0; trial < levelCheck.rounds; trial++) {
       kinds.push(levelCheck.createRound(10, rng, trial).kind);
     }
-    expect(kinds.filter((k) => k === 'choice')).toHaveLength(60);
+    expect(kinds.filter((k) => k === 'choice')).toHaveLength(100);
     expect(kinds.filter((k) => k !== 'choice')).toHaveLength(4);
   });
 
-  it('a quick right answer raises the level for that question type only', () => {
+  it('a quick right answer jumps two levels for that question type only', () => {
     // number-recall fastMs is 9000 ms. First answer at level 5, then quick right.
     const levels = playWith({ 'number-recall': { correct: true, ms: 1200 } }, 'number-recall');
-    expect(levels).toEqual([5, 6, 7, 8, 9, 10]);
+    expect(levels).toEqual([5, 7, 9, 10, 10, 10, 10, 10, 10, 10]);
   });
 
   it('quick maths starts at 5 and drops one level for every miss', () => {
     const levels = playWith({ 'quick-maths': { correct: false, ms: 3000 } }, 'quick-maths');
-    expect(levels).toEqual([5, 4, 3, 2, 1, 1]);
+    expect(levels).toEqual([5, 4, 3, 2, 1, 1, 1, 1, 1, 1]);
   });
 
-  it('two slow right answers raise the level, and a miss drops it again', () => {
+  it('a slower right answer raises the level by one', () => {
     // Quick maths fastMs is 8000 ms; 12000 ms counts as slow.
     const levels = playWith({ 'quick-maths': { correct: true, ms: 12000 } }, 'quick-maths');
-    expect(levels).toEqual([5, 5, 6, 6, 7, 7]);
+    expect(levels).toEqual([5, 6, 7, 8, 9, 10, 10, 10, 10, 10]);
   });
 
   it('a fast type climbs while a weak type falls, with no cross-talk', () => {
@@ -129,8 +129,8 @@ describe('the adaptive first test (level check)', () => {
       },
       'number-series',
     );
-    expect(quick).toEqual([5, 6, 7, 8, 9, 10]);
-    expect(weak).toEqual([5, 4, 3, 2, 1, 1]);
+    expect(quick).toEqual([5, 7, 9, 10, 10, 10, 10, 10, 10, 10]);
+    expect(weak).toEqual([5, 4, 3, 2, 1, 1, 1, 1, 1, 1]);
   });
 
   it('stores one result per skill area at the level measured for its question types', () => {

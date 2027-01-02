@@ -206,20 +206,20 @@ test('data is backed up to the server and loads on a new device with the code', 
   await other.close();
 });
 
-test('first test is 64 adaptive questions from the bank; answering moves to the next type', async ({
+test('first test is 104 adaptive questions from the bank; answering moves to the next type', async ({
   page,
 }) => {
   await seed(page, { attempts: [] });
   await page.goto('/play');
   await page.getByTestId('start-session').click();
   await page.getByTestId('safety-ok').click();
-  await expect(page.getByTestId('round-progress')).toContainText('1 of 64', { timeout: 20_000 });
+  await expect(page.getByTestId('round-progress')).toContainText('1 of 104', { timeout: 20_000 });
   await expect(page.getByTestId('mix-skill')).toContainText('Number Recall');
   await expect(page.getByTestId('round')).toHaveAttribute('data-kind', 'choice');
   await expect(page.getByTestId('round')).toContainText('Which number did you see?');
   await page.getByTestId('option-0').click();
   await expect(page.getByTestId('feedback')).toBeVisible();
-  await expect(page.getByTestId('round-progress')).toContainText('2 of 64', { timeout: 20_000 });
+  await expect(page.getByTestId('round-progress')).toContainText('2 of 104', { timeout: 20_000 });
   await expect(page.getByTestId('mix-skill')).toContainText('Quick Count');
   await expect(page.getByTestId('round')).toHaveAttribute('data-kind', 'choice');
 });

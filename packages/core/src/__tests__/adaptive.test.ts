@@ -269,8 +269,8 @@ describe('separate level for each skill area', () => {
     expect(levelsSeen.memory![0]).toBe(3);
     expect(ladders.levelFor('memory')).toBe(Math.max(1, 3 - Math.floor(counts.memory! / 2)));
     expect(ladders.levelFor('language')).toBe(Math.max(1, 3 - Math.floor(counts.language! / 2)));
-    // Motor has four camera rounds, all skipped.
-    expect(counts.motor).toBe(4);
+    // Motor has six camera rounds, all skipped.
+    expect(counts.motor).toBe(6);
     expect(ladders.levelFor('motor')).toBe(1);
   });
 
