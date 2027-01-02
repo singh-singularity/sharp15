@@ -349,7 +349,7 @@ function typeState(typeId: BankTypeId): TypeAdaptState {
 
 /**
  * Live adaptation for one question type, using both accuracy and speed:
- * - quick right answer: +2 levels at once
+ * - quick right answer (under 3–5 seconds): +3 levels at once
  * - slower right answer: +1 level
  * - wrong answer: -1 level
  * Other question types keep their own level.
@@ -362,7 +362,7 @@ function recordTypeAnswer(typeId: BankTypeId, correct: boolean, reactionMs?: num
   }
   const fast =
     typeof reactionMs === 'number' && reactionMs > 0 && reactionMs <= bankType(typeId).fastMs;
-  state.level = Math.min(BANK_LEVELS, state.level + (fast ? 2 : 1));
+  state.level = Math.min(BANK_LEVELS, state.level + (fast ? 3 : 1));
 }
 
 function checkDomainAt(trial: number): Domain {
@@ -501,10 +501,10 @@ export const dailyMix: GameDefinition<any> = makeDailyMix(0);
 
 /**
  * First-ever session: 100 questions across ten question types from the
- * 50,000-question bank, plus four hand rounds on camera (104 rounds). Each
- * type adapts after every answer: quick right answers raise that type's
- * level, slower right answers raise it after two in a row, and a miss lowers
- * it. The next round of that type is then built at its new level.
+ * 100,000-question bank, plus four hand rounds on camera (104 rounds). Each
+ * type adapts after every answer: a quick right answer jumps that type three
+ * levels, a slower right answer raises it by one, and a miss lowers it by one.
+ * The next round of that type is then built at its new level.
  */
 export const levelCheck: GameDefinition<any> = {
   id: 'level-check',
@@ -515,8 +515,8 @@ export const levelCheck: GameDefinition<any> = {
   ladder: { upStreak: 1, downStreak: 1, fastBonus: 1, upStep: 1, downStep: 1, min: 1, max: 20 },
   title: loc('Find your level', 'अपना स्तर जानिए'),
   instructions: loc(
-    'Your first session is a longer level check: 100 questions across ten question types, plus four hand shapes on camera. Each answer changes the next question for that type. A quick right answer jumps two levels, a slower right answer moves up one, and a miss makes it easier. Take your time. Stop if anything hurts.',
-    'आपका पहला सत्र एक लंबा स्तर परीक्षण है: दस तरह के सवालों के 100 सवाल और कैमरे पर चार हाथ की मुद्राएँ। हर जवाब उसी तरह के अगले सवाल को बदलता है। जल्दी सही जवाब से दो स्तर ऊपर, धीमे सही जवाब से एक स्तर ऊपर, और गलत जवाब से आसान। आराम से कीजिए। कहीं दर्द हो तो रुक जाइए।',
+    'Your first session is a longer level check: 100 questions across ten question types, plus four hand shapes on camera. Each answer changes the next question for that type. A quick right answer (under 3 to 5 seconds) jumps three levels to a harder question, a slower right answer moves up one, and a miss makes it easier. Take your time. Stop if anything hurts.',
+    'आपका पहला सत्र एक लंबा स्तर परीक्षण है: दस तरह के सवालों के 100 सवाल और कैमरे पर चार हाथ की मुद्राएँ। हर जवाब उसी तरह के अगले सवाल को बदलता है। 3 से 5 सेकंड में जल्दी सही जवाब से तीन स्तर ऊपर कठिन सवाल, धीमे सही जवाब से एक स्तर ऊपर, और गलत जवाब से आसान। आराम से कीजिए। कहीं दर्द हो तो रुक जाइए।',
   ),
   domainAt: checkDomainAt,
   createRound(_level, rng, trial) {

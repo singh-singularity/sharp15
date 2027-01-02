@@ -26,31 +26,40 @@ interface Question {
   answer: number;
 }
 
-/** Word problems at the bazaar. Bigger numbers and more steps as the level rises. */
-function bazaarQuestion(level: number, rng: Rng): Question {
-  if (level <= 4) {
-    const a = rng.int(5, 20);
-    const b = rng.int(5, 20);
-    return {
-      prompt: loc(
-        `You buy vegetables for ${a} rupees and fruit for ${b} rupees. How much in all?`,
-        `आप ${a} रुपये की सब्ज़ी और ${b} रुपये का फल लेते हैं। कुल कितने रुपये?`,
-      ),
-      answer: a + b,
-    };
-  }
+const BAZAAR_ITEMS = [
+  loc('potatoes', 'आलू'),
+  loc('tomatoes', 'टमाटर'),
+  loc('onions', 'प्याज़'),
+] as const;
+
+/** Cost price, selling price, profit or loss. Real market sums, in rupees. */
+function costSellingQuestion(level: number, rng: Rng): Question {
+  const item = rng.pick(BAZAAR_ITEMS);
   if (level <= 8) {
-    const pay = rng.pick([50, 100]);
-    const cost = rng.int(11, pay - 5);
+    const cost = rng.int(15, 45);
+    const gain = rng.int(4, 18);
     return {
       prompt: loc(
-        `You pay ${pay} rupees for an item that costs ${cost} rupees. How much change do you get?`,
-        `आपने ${pay} रुपये दिए और सामान ${cost} रुपये का है। कितने रुपये वापस मिलेंगे?`,
+        `A kilo of ${item.en} has a cost price of ${cost} rupees and a selling price of ${cost + gain} rupees. What is the profit?`,
+        `एक किलो ${item.hi} का लागत मूल्य ${cost} रुपये है और बिक्री मूल्य ${cost + gain} रुपये है। कितना लाभ हुआ?`,
       ),
-      answer: pay - cost,
+      answer: gain,
     };
   }
   if (level <= 12) {
+    if (rng.chance(0.5)) {
+      const cost = rng.pick([20, 25, 30, 35]);
+      const change = rng.pick([4, 5, 6, 8, 10]);
+      const sell = cost + change;
+      const kg = rng.int(2, 5);
+      return {
+        prompt: loc(
+          `The cost price of ${item.en} is ${cost} rupees a kilo. The selling price is ${sell} rupees a kilo. What is the profit on ${kg} kilos?`,
+          `${item.hi} का लागत मूल्य ${cost} रुपये किलो है और बिक्री मूल्य ${sell} रुपये किलो है। ${kg} किलो पर कितना लाभ होगा?`,
+        ),
+        answer: change * kg,
+      };
+    }
     const kg = rng.int(2, 5);
     const price = rng.pick([30, 40, 50]);
     return {
@@ -62,6 +71,29 @@ function bazaarQuestion(level: number, rng: Rng): Question {
     };
   }
   if (level <= 16) {
+    if (rng.chance(0.5)) {
+      const cost = rng.pick([60, 80, 100, 120]);
+      const change = rng.pick([5, 8, 10, 12, 15]);
+      const kg = rng.int(2, 4);
+      if (rng.chance(0.5)) {
+        const sell = cost + change;
+        return {
+          prompt: loc(
+            `You buy ${item.en} at a cost price of ${cost} rupees a kilo and sell it at ${sell} rupees a kilo. What is the profit on ${kg} kilos?`,
+            `आप ${item.hi} ${cost} रुपये किलो के लागत मूल्य पर खरीदते हैं और ${sell} रुपये किलो पर बेचते हैं। ${kg} किलो पर कितना लाभ होगा?`,
+          ),
+          answer: change * kg,
+        };
+      }
+      const sell = cost - change;
+      return {
+        prompt: loc(
+          `You buy ${item.en} at a cost price of ${cost} rupees a kilo and sell it at ${sell} rupees a kilo. What is the loss on ${kg} kilos?`,
+          `आप ${item.hi} ${cost} रुपये किलो के लागत मूल्य पर खरीदते हैं और ${sell} रुपये किलो पर बेचते हैं। ${kg} किलो पर कितनी हानि होगी?`,
+        ),
+        answer: change * kg,
+      };
+    }
     const pay = rng.pick([200, 500]);
     const a = rng.int(35, 90);
     const b = rng.int(20, 85);
@@ -73,7 +105,7 @@ function bazaarQuestion(level: number, rng: Rng): Question {
       answer: pay - (a + b),
     };
   }
-  const variant = rng.pick(['discount', 'split', 'items'] as const);
+  const variant = rng.pick(['discount', 'split', 'items', 'costSelling'] as const);
   if (variant === 'discount') {
     const price = rng.pick([350, 450, 650]);
     const percent = rng.pick([10, 20]);
@@ -98,6 +130,20 @@ function bazaarQuestion(level: number, rng: Rng): Question {
       answer: each,
     };
   }
+  if (variant === 'costSelling') {
+    const cost = rng.pick([90, 120, 150, 180, 200]);
+    const change = rng.pick([10, 15, 20, 25, 30]);
+    const kg = rng.int(3, 6);
+    const sell = rng.chance(0.5) ? cost + change : cost - change;
+    const word = sell > cost ? loc('profit', 'लाभ') : loc('loss', 'हानि');
+    return {
+      prompt: loc(
+        `A shopkeeper buys ${item.en} at a cost price of ${cost} rupees a kilo and sells it at ${sell} rupees a kilo. What is the ${word.en} on ${kg} kilos?`,
+        `एक दुकानदार ${item.hi} ${cost} रुपये किलो के लागत मूल्य पर खरीदता है और ${sell} रुपये किलो पर बेचता है। ${kg} किलो पर कितनी ${word.hi} होगी?`,
+      ),
+      answer: change * kg,
+    };
+  }
   const n = rng.int(3, 6);
   const p = rng.int(15, 45);
   return {
@@ -107,6 +153,34 @@ function bazaarQuestion(level: number, rng: Rng): Question {
     ),
     answer: n * p,
   };
+}
+
+/** Word problems at the bazaar. Bigger numbers and more steps as the level rises. */
+function bazaarQuestion(level: number, rng: Rng): Question {
+  if (level <= 4) {
+    const a = rng.int(5, 20);
+    const b = rng.int(5, 20);
+    return {
+      prompt: loc(
+        `You buy vegetables for ${a} rupees and fruit for ${b} rupees. How much in all?`,
+        `आप ${a} रुपये की सब्ज़ी और ${b} रुपये का फल लेते हैं। कुल कितने रुपये?`,
+      ),
+      answer: a + b,
+    };
+  }
+  if (level <= 8) {
+    if (rng.chance(0.5)) return costSellingQuestion(level, rng);
+    const pay = rng.pick([50, 100]);
+    const cost = rng.int(11, pay - 5);
+    return {
+      prompt: loc(
+        `You pay ${pay} rupees for an item that costs ${cost} rupees. How much change do you get?`,
+        `आपने ${pay} रुपये दिए और सामान ${cost} रुपये का है। कितने रुपये वापस मिलेंगे?`,
+      ),
+      answer: pay - cost,
+    };
+  }
+  return costSellingQuestion(level, rng);
 }
 
 export const bazaarMaths: GameDefinition<NumberRound> = {

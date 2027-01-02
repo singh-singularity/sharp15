@@ -9,6 +9,8 @@ export interface AdaptiveOptions {
   fastBonus: number;
   /** Levels added when the up streak is reached. Default 1. */
   upStep: number;
+  /** Levels added at once for a single fast correct answer (optional). */
+  fastStep?: number;
   /** Levels removed when the down streak is reached. Default 1. */
   downStep: number;
   min: number;
@@ -51,6 +53,13 @@ export function nextLevel(
   pace: AnswerPace = {},
 ): LadderState {
   if (correct) {
+    if (pace.fast && options.fastStep && options.fastStep > 0) {
+      return {
+        level: clamp(state.level + options.fastStep, options.min, options.max),
+        streak: 0,
+        misses: 0,
+      };
+    }
     const streak = state.streak + (pace.fast ? options.fastBonus : 1);
     if (streak >= options.upStreak) {
       return {

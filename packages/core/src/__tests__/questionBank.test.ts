@@ -7,23 +7,25 @@ import {
   bankQuestion,
   bankQuestionId,
   buildQuestionBank,
+  exampleForBankType,
+  exampleMatchesActual,
   createRng,
   levelCheck,
   makeTrialEvent,
 } from '../index';
 
-describe('the 50,000-question bank', () => {
-  it('holds 10 types × 10 levels × 500 variants = 50,000 ready questions', () => {
+describe('the 1,00,000-question bank', () => {
+  it('holds 10 types × 10 levels × 1,000 variants = 1,00,000 ready questions', () => {
     expect(BANK_TYPES).toHaveLength(10);
     expect(BANK_LEVELS).toBe(10);
-    expect(BANK_VARIANTS).toBe(500);
-    expect(QUESTION_BANK_SIZE).toBe(50_000);
+    expect(BANK_VARIANTS).toBe(1000);
+    expect(QUESTION_BANK_SIZE).toBe(100_000);
     const bank = buildQuestionBank();
-    expect(bank).toHaveLength(50_000);
-    expect(new Set(bank.map((q) => q.id)).size).toBe(50_000);
-  }, 20_000);
+    expect(bank).toHaveLength(100_000);
+    expect(new Set(bank.map((q) => q.id)).size).toBe(100_000);
+  }, 60_000);
 
-  it('every question is a valid four-choice card in both languages', () => {
+  it('every question is a valid four-choice card in both languages', { timeout: 60_000 }, () => {
     for (const question of buildQuestionBank()) {
       expect(question.kind).toBe('choice');
       expect(question.prompt.en.trim().length).toBeGreaterThan(0);
@@ -55,6 +57,28 @@ describe('the 50,000-question bank', () => {
     const domains = new Set(BANK_TYPES.map((t) => t.domain));
     for (const domain of ['memory', 'speed', 'logic', 'pattern', 'language', 'attention', 'spatial', 'hearing']) {
       expect(domains.has(domain as never)).toBe(true);
+    }
+  });
+
+  it('gives a worked example for every type that never matches the actual question', () => {
+    for (const type of BANK_TYPES) {
+      for (const level of [1, 5, 10]) {
+        for (const variant of [0, 7, 33, 89, 250, 501, 999]) {
+          const actual = bankQuestion(type.id, level, variant);
+          const example = exampleForBankType(type.id, actual);
+          expect(example).not.toBeNull();
+          expect(example!.prompt.en.trim().length).toBeGreaterThan(0);
+          expect(example!.prompt.hi.trim().length).toBeGreaterThan(0);
+          expect(example!.answer.en.trim().length).toBeGreaterThan(0);
+          expect(example!.answer.hi.trim().length).toBeGreaterThan(0);
+          expect(example!.steps.length).toBeGreaterThanOrEqual(2);
+          for (const step of example!.steps) {
+            expect(step.en.trim().length).toBeGreaterThan(0);
+            expect(step.hi.trim().length).toBeGreaterThan(0);
+          }
+          expect(exampleMatchesActual(example!, actual)).toBe(false);
+        }
+      }
     }
   });
 
@@ -97,10 +121,10 @@ describe('the adaptive first test (level check)', () => {
     expect(kinds.filter((k) => k !== 'choice')).toHaveLength(4);
   });
 
-  it('a quick right answer jumps two levels for that question type only', () => {
-    // number-recall fastMs is 9000 ms. First answer at level 5, then quick right.
+  it('a quick right answer jumps three levels for that question type only', () => {
+    // number-recall fastMs is 5000 ms. First answer at level 5, then quick right.
     const levels = playWith({ 'number-recall': { correct: true, ms: 1200 } }, 'number-recall');
-    expect(levels).toEqual([5, 7, 9, 10, 10, 10, 10, 10, 10, 10]);
+    expect(levels).toEqual([5, 8, 10, 10, 10, 10, 10, 10, 10, 10]);
   });
 
   it('quick maths starts at 5 and drops one level for every miss', () => {
@@ -109,7 +133,7 @@ describe('the adaptive first test (level check)', () => {
   });
 
   it('a slower right answer raises the level by one', () => {
-    // Quick maths fastMs is 8000 ms; 12000 ms counts as slow.
+    // Quick maths fastMs is 5000 ms; 12000 ms counts as slow.
     const levels = playWith({ 'quick-maths': { correct: true, ms: 12000 } }, 'quick-maths');
     expect(levels).toEqual([5, 6, 7, 8, 9, 10, 10, 10, 10, 10]);
   });
@@ -129,7 +153,7 @@ describe('the adaptive first test (level check)', () => {
       },
       'number-series',
     );
-    expect(quick).toEqual([5, 7, 9, 10, 10, 10, 10, 10, 10, 10]);
+    expect(quick).toEqual([5, 8, 10, 10, 10, 10, 10, 10, 10, 10]);
     expect(weak).toEqual([5, 4, 3, 2, 1, 1, 1, 1, 1, 1]);
   });
 

@@ -9,6 +9,7 @@ import {
   type Recognizer,
 } from '@sharp15/voice';
 import {
+  exampleForBankType,
   loc,
   STROOP_COLOURS,
   type ChoiceRound,
@@ -129,9 +130,13 @@ function ChoiceView({ round, onResult }: ViewProps) {
   const displayText = round$.displayLocalized ? round$.displayLocalized[locale] : round$.display;
   const hasReveal = Boolean(round$.revealMs && displayText);
   const [showOptions, setShowOptions] = useState(!hasReveal);
+  const [showExample, setShowExample] = useState(false);
   const startRef = useRef(now());
+  const remainingMsRef = useRef(round$.revealMs ?? 0);
   const spend = useDone();
   const spokeRef = useRef(false);
+  const typeId = (round as { typeId?: Parameters<typeof exampleForBankType>[0] }).typeId;
+  const example = typeId ? exampleForBankType(typeId, round$) : null;
 
   useEffect(() => {
     if (spokeRef.current) return;
@@ -140,15 +145,25 @@ function ChoiceView({ round, onResult }: ViewProps) {
   }, [displayText, locale, round$, speak]);
 
   // The reveal timer must be set again after every cleanup (for example React Strict Mode
-  // in dev runs the effect twice), or the options would never appear.
+  // in dev runs the effect twice), or the options would never appear. While the example
+  // panel is open the timer pauses, so the player does not lose the pictures.
   useEffect(() => {
-    if (!hasReveal) return undefined;
+    if (!hasReveal || showOptions || showExample) return undefined;
+    if (remainingMsRef.current <= 0) {
+      startRef.current = now();
+      setShowOptions(true);
+      return undefined;
+    }
+    const startedAt = now();
     const id = setTimeout(() => {
       startRef.current = now();
       setShowOptions(true);
-    }, round$.revealMs);
-    return () => clearTimeout(id);
-  }, [hasReveal, round$.revealMs]);
+    }, remainingMsRef.current);
+    return () => {
+      clearTimeout(id);
+      remainingMsRef.current = Math.max(0, remainingMsRef.current - (now() - startedAt));
+    };
+  }, [hasReveal, round$.revealMs, showExample, showOptions]);
 
   const pick = (index: number) => {
     if (!spend()) return;
@@ -158,15 +173,134 @@ function ChoiceView({ round, onResult }: ViewProps) {
     });
   };
 
+  const playExample = () => {
+    if (!example) return;
+    speak(
+      joinSpeech(
+        example.prompt[locale],
+        example.display ?? '',
+        `${tr('exampleAnswer')}: ${example.answer[locale]}`,
+        ...example.steps.map((step) => step[locale]),
+      ),
+    );
+  };
+
   return (
     <div data-testid="round" data-kind="choice">
-      <div style={{ fontSize: 26, fontWeight: 700, marginBottom: 8 }}>{round$.prompt[locale]}</div>
-      {displayText ? (
+      <div
+        className="s15-row"
+        style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}
+      >
+        <div style={{ flex: 1, fontSize: 26, fontWeight: 700, marginBottom: 8 }}>
+          {round$.prompt[locale]}
+        </div>
+        {example ? (
+          <button
+            type="button"
+            data-testid="question-info"
+            aria-label={tr('exampleButton')}
+            aria-expanded={showExample}
+            onClick={() => setShowExample((open) => !open)}
+            style={{
+              flex: '0 0 auto',
+              width: 64,
+              height: 64,
+              borderRadius: '50%',
+              border: `3px solid ${colors.teal}`,
+              background: showExample ? colors.teal : colors.surface,
+              color: showExample ? '#ffffff' : colors.teal,
+              fontSize: 34,
+              fontWeight: 800,
+              fontFamily: 'Georgia, serif',
+              cursor: 'pointer',
+            }}
+          >
+            i
+          </button>
+        ) : null}
+      </div>
+      {example && showExample ? (
+        <Card
+          style={{
+            background: colors.tealSoft,
+            border: `2px solid ${colors.teal}`,
+            marginBottom: 12,
+            padding: 16,
+          }}
+        >
+          <div data-testid="question-example">
+            <div
+              className="s15-row"
+              style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}
+            >
+              <h2 style={{ fontSize: 24, margin: 0 }}>💡 {tr('exampleTitle')}</h2>
+              <button
+                type="button"
+                data-testid="example-close"
+                aria-label={tr('exampleClose')}
+                onClick={() => setShowExample(false)}
+                style={{
+                  minWidth: 64,
+                  minHeight: 64,
+                  borderRadius: 18,
+                  border: `2px solid ${colors.border}`,
+                  background: colors.surface,
+                  color: colors.ink,
+                  fontSize: 28,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ fontSize: 24, fontWeight: 700, margin: '8px 0 4px' }}>
+              {example.prompt[locale]}
+            </p>
+            {example.display ? (
+              <div
+                data-testid="example-display"
+                style={{
+                  fontSize: 44,
+                  fontWeight: 800,
+                  color: colors.teal,
+                  textAlign: 'center',
+                  margin: '8px 0',
+                  lineHeight: 1.25,
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {example.display}
+              </div>
+            ) : null}
+            <p style={{ fontSize: 23, margin: '6px 0', fontWeight: 700 }}>
+              {tr('exampleAnswer')}: {example.answer[locale]}
+            </p>
+            <h3 style={{ fontSize: 22, margin: '10px 0 4px' }}>{tr('exampleHowTo')}</h3>
+            <ol style={{ margin: 0, paddingLeft: 26, fontSize: 21, lineHeight: 1.45 }}>
+              {example.steps.map((step, index) => (
+                <li key={index}>{step[locale]}</li>
+              ))}
+            </ol>
+            <div style={{ marginTop: 12 }}>
+              <BigButton
+                label={tr('examplePlay')}
+                icon={<span aria-hidden="true">🔊</span>}
+                variant="secondary"
+                fullWidth
+                onClick={playExample}
+                testId="example-play"
+              />
+            </div>
+          </div>
+        </Card>
+      ) : null}
+      {displayText && !(hasReveal && (showOptions || showExample)) ? (
         <div
           data-testid="choice-display"
           style={{
             textAlign: 'center',
-            fontSize: hasReveal && !showOptions ? 96 : round$.revealMs && round$.revealMs > 0 ? 48 : 40,
+            fontSize: hasReveal ? 96 : 40,
             fontWeight: 800,
             color: colors.teal,
             margin: '12px 0',
@@ -648,9 +782,7 @@ function StroopView({ round, onResult }: ViewProps) {
 
   const wordColour = STROOP_COLOURS[round.word as StroopColour];
   const inkColour = STROOP_COLOURS[round.ink as StroopColour];
-  const options: ChoiceRound['options'] = round.options.map((o: any) => ({
-    label: o.label as Localized,
-  }));
+  const options = round.options as Array<{ key: StroopColour; label: Localized }>;
 
   return (
     <div data-testid="round" data-kind="stroop">
@@ -668,17 +800,46 @@ function StroopView({ round, onResult }: ViewProps) {
       >
         {wordColour.label[locale]}
       </div>
-      <OptionButtons
-        options={options}
-        onPick={(index) => {
-          if (!spend()) return;
-          onResult({
-            correct: index === round.correctIndex,
-            reactionMs: Math.round(now() - startRef.current),
-            extra: { incongruent: round.incongruent },
-          });
-        }}
-      />
+      {/* The answers are colour swatches, not colour names. */}
+      <div className="s15-grid-2" data-testid="stroop-options">
+        {options.map((o, index) => (
+          <button
+            key={o.key}
+            type="button"
+            data-testid={`stroop-option-${index}`}
+            aria-label={o.label[locale]}
+            onClick={() => {
+              if (!spend()) return;
+              onResult({
+                correct: index === round.correctIndex,
+                reactionMs: Math.round(now() - startRef.current),
+                extra: { incongruent: round.incongruent },
+              });
+            }}
+            style={{
+              minHeight: 96,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: colors.surface,
+              border: `${layout.borderWidth}px solid ${colors.border}`,
+              borderRadius: 20,
+              cursor: 'pointer',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: '50%',
+                background: STROOP_COLOURS[o.key].hex,
+                border: '3px solid rgba(0, 0, 0, 0.18)',
+              }}
+            />
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1443,7 +1604,10 @@ function ListenAnswerView({ round, onResult }: ViewProps) {
   useEffect(() => {
     if (spokeRef.current) return;
     spokeRef.current = true;
-    speak(round.prompt[locale]);
+    // Play the spoken question as soon as it appears, then let the player replay it.
+    speak(round.spoken[locale]);
+    setPlayed(true);
+    startRef.current = now();
   }, [locale, round, speak]);
 
   const playQuestion = () => {

@@ -105,75 +105,127 @@ export function createWebSpeaker(): Speaker {
   } catch {
     // ignore
   }
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let queued: SpeechSynthesisUtterance | null = null;
-  let queuedLocale: VoiceLocale = 'en';
-  let waitingVoices = false;
 
-  const clearQueued = () => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-    if (queued) synth.removeEventListener?.('voiceschanged', flush);
-    queued = null;
-    waitingVoices = false;
+  interface ActiveSpeech {
+    utterance: SpeechSynthesisUtterance;
+    locale: VoiceLocale;
+    options: SpeakOptions;
+    started: boolean;
+    settled: boolean;
+  }
+
+  let active: ActiveSpeech | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearTimers = () => {
+    if (retryTimer !== null) clearTimeout(retryTimer);
+    if (safetyTimer !== null) clearTimeout(safetyTimer);
+    retryTimer = null;
+    safetyTimer = null;
   };
 
-  function flush() {
-    const utterance = queued;
-    if (!utterance) return;
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
+  const settle = (state: ActiveSpeech, ok: boolean) => {
+    if (state.settled) return;
+    state.settled = true;
+    if (active === state) {
+      clearTimers();
+      active = null;
     }
-    const voices = synth.getVoices();
-    const voice = pickVoice(voices, queuedLocale);
-    if (!voice && voices.length === 0 && waitingVoices) {
-      // Voices often load a moment after the page opens. Speak as soon as they arrive.
-      waitingVoices = false;
-      timer = setTimeout(flush, 2000);
-      return;
-    }
-    synth.removeEventListener?.('voiceschanged', flush);
-    queued = null;
-    waitingVoices = false;
-    if (voice) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
+    if (ok) state.options.onEnd?.();
+    else state.options.onError?.();
+  };
+
+  const speakNow = (state: ActiveSpeech) => {
+    if (state.settled || active !== state) return;
+    try {
+      const voices = synth.getVoices() ?? [];
+      const voice = pickVoice(voices, state.locale);
+      if (voice) {
+        state.utterance.voice = voice;
+        state.utterance.lang = voice.lang;
+      }
+    } catch {
+      // Use the language tag already set on the utterance.
     }
     try {
-      synth.speak(utterance);
+      synth.speak(state.utterance);
     } catch {
-      // The engine will call onerror when a sentence cannot be spoken.
+      settle(state, false);
     }
-  }
+  };
 
   return {
     available: true,
     speak(text, options) {
       try {
-        clearQueued();
-        synth.cancel();
+        // Drop the old sentence without firing its onEnd (a new one starts now).
+        if (active) {
+          active.settled = true;
+          active = null;
+        }
+        clearTimers();
+        if (synth.speaking || synth.pending) synth.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
-        const tag = localeTag(options.locale);
-        utterance.lang = tag;
+        const state: ActiveSpeech = {
+          utterance,
+          locale: options.locale,
+          options,
+          started: false,
+          settled: false,
+        };
+        utterance.lang = localeTag(options.locale);
         utterance.rate = clampSpeechRate(options.rate ?? DEFAULT_SPEECH_RATE);
         utterance.volume = clampVolume(options.volume ?? DEFAULT_VOLUME);
-        utterance.onend = () => options.onEnd?.();
-        utterance.onerror = () => options.onError?.();
-        queued = utterance;
-        queuedLocale = options.locale;
-        waitingVoices = true;
-        synth.addEventListener?.('voiceschanged', flush);
-        // Small gap after cancel() so Chrome does not drop the new sentence.
-        timer = setTimeout(flush, 70);
+        utterance.onstart = () => {
+          state.started = true;
+          if (retryTimer !== null) {
+            clearTimeout(retryTimer);
+            retryTimer = null;
+          }
+        };
+        utterance.onend = () => settle(state, true);
+        utterance.onerror = () => settle(state, false);
+        active = state;
+        // Speak inside the tap or key press. iPhone and iPad only allow speech
+        // that starts directly from a user action.
+        speakNow(state);
+        // Chrome on macOS can drop a speak() that follows cancel() at once.
+        // If nothing started, retry once after a short gap.
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (state.settled || active !== state) return;
+          if (state.started || synth.speaking || synth.pending) return;
+          try {
+            synth.cancel();
+          } catch {
+            // ignore
+          }
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            speakNow(state);
+          }, 80);
+        }, 350);
+        // If the engine never sends onend, release the UI after a safe time.
+        const safeMs = Math.max(4000, text.length * 110 + 2500);
+        safetyTimer = setTimeout(() => settle(state, true), safeMs);
       } catch {
-        clearQueued();
+        clearTimers();
+        active = null;
         options.onError?.();
       }
     },
     stop() {
-      clearQueued();
-      synth.cancel();
+      if (active) {
+        active.settled = true;
+        active = null;
+      }
+      clearTimers();
+      try {
+        synth.cancel();
+      } catch {
+        // ignore
+      }
     },
   };
 }

@@ -7,8 +7,8 @@ import { numericChoice, option } from './games/util';
 /**
  * Gerijoy question bank.
  *
- * The bank holds 10 question types × 10 difficulty levels × 500 variants =
- * 50,000 questions. Questions are generated from fixed templates with a seed
+ * The bank holds 10 question types × 10 difficulty levels × 1,000 variants =
+ * 100,000 questions. Questions are generated from fixed templates with a seed
  * built from the type, level and variant, so the same id always gives the same
  * question and nothing extra needs to ship in the static bundle.
  *
@@ -36,20 +36,20 @@ export interface BankType {
 }
 
 export const BANK_TYPES: readonly BankType[] = [
-  { id: 'number-recall', domain: 'memory', title: loc('Number Recall', 'संख्या याद कीजिए'), fastMs: 9000 },
-  { id: 'tile-count', domain: 'speed', title: loc('Quick Count', 'तेज़ गिनती'), fastMs: 6000 },
-  { id: 'quick-maths', domain: 'logic', title: loc('Quick Maths', 'तेज़ हिसाब'), fastMs: 8000 },
-  { id: 'missing-number', domain: 'logic', title: loc('Missing Number', 'खाली संख्या'), fastMs: 9000 },
-  { id: 'number-series', domain: 'pattern', title: loc('Number Series', 'संख्याओं का क्रम'), fastMs: 10000 },
-  { id: 'symbol-pattern', domain: 'pattern', title: loc('Picture Pattern', 'तस्वीरों का क्रम'), fastMs: 7000 },
-  { id: 'opposites', domain: 'language', title: loc('Opposites', 'उल्टे शब्द'), fastMs: 7000 },
-  { id: 'odd-emoji', domain: 'attention', title: loc('Odd One Out', 'अलग वाला'), fastMs: 6000 },
-  { id: 'mirror-shape', domain: 'spatial', title: loc('Mirror Shapes', 'दर्पण आकार'), fastMs: 9000 },
-  { id: 'listen-maths', domain: 'hearing', title: loc('Listen and Add', 'सुनकर जोड़िए'), fastMs: 9000 },
+  { id: 'number-recall', domain: 'memory', title: loc('Number Recall', 'संख्या याद कीजिए'), fastMs: 5000 },
+  { id: 'tile-count', domain: 'speed', title: loc('Quick Count', 'तेज़ गिनती'), fastMs: 4000 },
+  { id: 'quick-maths', domain: 'logic', title: loc('Quick Maths', 'तेज़ हिसाब'), fastMs: 5000 },
+  { id: 'missing-number', domain: 'logic', title: loc('Missing Number', 'खाली संख्या'), fastMs: 5000 },
+  { id: 'number-series', domain: 'pattern', title: loc('Number Series', 'संख्याओं का क्रम'), fastMs: 5000 },
+  { id: 'symbol-pattern', domain: 'pattern', title: loc('Picture Pattern', 'तस्वीरों का क्रम'), fastMs: 4000 },
+  { id: 'opposites', domain: 'language', title: loc('Opposites', 'उल्टे शब्द'), fastMs: 4000 },
+  { id: 'odd-emoji', domain: 'attention', title: loc('Odd One Out', 'अलग वाला'), fastMs: 3000 },
+  { id: 'mirror-shape', domain: 'spatial', title: loc('Mirror Shapes', 'दर्पण आकार'), fastMs: 5000 },
+  { id: 'listen-maths', domain: 'hearing', title: loc('Listen and Add', 'सुनकर जोड़िए'), fastMs: 5000 },
 ];
 
 export const BANK_LEVELS = 10;
-export const BANK_VARIANTS = 500;
+export const BANK_VARIANTS = 1000;
 export const QUESTION_BANK_SIZE = BANK_TYPES.length * BANK_LEVELS * BANK_VARIANTS;
 
 export interface BankQuestion extends ChoiceRound {
@@ -167,9 +167,15 @@ function numberRecall(level: number, rng: Rng): ChoiceRound {
 
 /* -------------------------------- 2. tile count ----------------------------- */
 
+const COUNT_EMOJI = ['⭐', '🪔', '🌼', '🐟', '🍎', '🥭', '🦋', '🌙', '🔔', '🌸'] as const;
+
 function tileCount(level: number, rng: Rng): ChoiceRound {
-  const emoji = rng.pick(['⭐', '🪔', '🌼', '🐟'] as const);
-  const count = 3 + level; // 4 → 13
+  const emoji = rng.pick(COUNT_EMOJI);
+  // Count changes from question to question, and grows with the level:
+  // level 1 gives 3–5, level 5 gives 7–10, level 10 gives 11–15.
+  const minCount = Math.min(11, 2 + level);
+  const maxCount = Math.max(minCount, Math.min(15, 4 + level + Math.floor(level / 2)));
+  const count = rng.int(minCount, maxCount);
   const base = numberChoices(
     loc('How many did you see?', 'आपने कितने देखे?'),
     count,
@@ -180,7 +186,7 @@ function tileCount(level: number, rng: Rng): ChoiceRound {
   return {
     ...base,
     display: Array.from({ length: count }, () => emoji).join(' '),
-    revealMs: Math.max(1100, 2600 - (level - 1) * 140),
+    revealMs: Math.max(1600, 1800 + count * 120),
   };
 }
 
@@ -360,7 +366,7 @@ function numberSeries(level: number, rng: Rng): ChoiceRound {
 
 /* -------------------------------- 6. symbol pattern ------------------------- */
 
-const PATTERN_SYMBOLS = ['🍎', '🌼', '🪔', '⭐', '🌙', '🐟'] as const;
+const PATTERN_SYMBOLS = ['🍎', '🌼', '🪔', '⭐', '🌙', '🐟', '🥭', '🦋', '🔔'] as const;
 
 function symbolPattern(level: number, rng: Rng): ChoiceRound {
   const picks = rng.sample(PATTERN_SYMBOLS, 3);
@@ -494,6 +500,12 @@ const SIMILAR_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['⭐', '✨'],
   ['🍅', '🔴'],
   ['🌳', '🌲'],
+  ['🥭', '🍋'],
+  ['🦋', '🐝'],
+  ['🔔', '🥁'],
+  ['🐐', '🐑'],
+  ['🪑', '🛋️'],
+  ['🍋', '🍈'],
 ];
 
 const DIFFERENT_PAIRS: ReadonlyArray<readonly [string, string]> = [
@@ -505,6 +517,10 @@ const DIFFERENT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['🐈', '🌙'],
   ['🛺', '🍌'],
   ['🌻', '🔴'],
+  ['🐐', '🚲'],
+  ['🔔', '🥭'],
+  ['🦋', '🪁'],
+  ['🥁', '🍅'],
 ];
 
 function oddEmoji(level: number, rng: Rng): ChoiceRound {
@@ -632,7 +648,7 @@ function build(typeId: BankTypeId, level: number, rng: Rng): ChoiceRound {
   }
 }
 
-/** One question from the 50,000-question bank. Same id always gives the same card. */
+/** One question from the 100,000-question bank. Same id always gives the same card. */
 export function bankQuestion(typeId: BankTypeId, level: number, variant: number): BankQuestion {
   const lvl = clampLevel(level);
   const v = clampVariant(variant);
@@ -653,6 +669,10 @@ export function bankQuestion(typeId: BankTypeId, level: number, variant: number)
  * A small daily game built from one question type in the bank. Its round
  * level (1–20) maps to the bank's 1–10 levels, so the Daily Mix ladder and
  * History levels work with it unchanged.
+ *
+ * One fast correct answer (within the type's few-second limit) jumps four
+ * ladder levels, which is two bank levels at once. Two slower right answers
+ * move up one bank level, and one miss moves down one.
  */
 export function bankGame(typeId: BankTypeId, rounds = 3): GameDefinition<BankQuestion> {
   const meta = bankType(typeId);
@@ -664,13 +684,23 @@ export function bankGame(typeId: BankTypeId, rounds = 3): GameDefinition<BankQue
     rounds,
     title: meta.title,
     instructions: loc(
-      'Answer the questions. They get a little harder when you do well and easier when you need help.',
-      'सवालों के जवाब दीजिए। अच्छा करने पर सवाल थोड़े कठिन होंगे और ज़रूरत पड़ने पर आसान।',
+      'Answer the questions. A quick right answer brings a harder question. A miss brings an easier one.',
+      'सवालों के जवाब दीजिए। जल्दी सही जवाब देने पर अगला सवाल कठिन आएगा। गलत जवाब पर आसान आएगा।',
     ),
     fastMs: meta.fastMs,
+    ladder: {
+      upStreak: 2,
+      downStreak: 1,
+      fastBonus: 1,
+      upStep: 2,
+      downStep: 2,
+      fastStep: 4,
+      min: 1,
+      max: 20,
+    },
     createRound(level, rng, trial) {
       const bankLevel = Math.min(BANK_LEVELS, Math.max(1, Math.ceil(level / 2)));
-      const variant = (rng.int(0, BANK_VARIANTS - 1) + trial * 13) % BANK_VARIANTS;
+      const variant = (rng.int(0, BANK_VARIANTS - 1) + trial * 137) % BANK_VARIANTS;
       return bankQuestion(typeId, bankLevel, variant);
     },
     asChoice: (round) => round,
@@ -690,7 +720,7 @@ export const BANK_GAME_BY_ID: ReadonlyMap<string, GameDefinition<BankQuestion>> 
 
 let cachedBank: BankQuestion[] | null = null;
 
-/** The full list of 50,000 questions, built once and kept in memory. */
+/** The full list of 100,000 questions, built once and kept in memory. */
 export function buildQuestionBank(): BankQuestion[] {
   if (cachedBank) return cachedBank;
   const out: BankQuestion[] = [];
