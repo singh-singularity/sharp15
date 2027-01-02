@@ -537,6 +537,35 @@ export const levelCheck: GameDefinition<any> = {
     // Final level for each question type, so the result screen can show them.
     const typeLevels: Record<string, number> = {};
     for (const [typeId, state] of levelCheckState) typeLevels[typeId] = state.level;
-    return { ...base, extra: { ...(base.extra ?? {}), typeLevels } };
+    // The first test measures each type on the bank's 1–10 scale. The skill
+    // ladder and History use the 1–20 scale, where a bank level L is ladder
+    // level 2L (the Daily Mix maps 1–20 back to 1–10). Save the measured
+    // levels so the next session starts at the levels shown on the recap.
+    const byDomain = base.extra?.byDomain as
+      | Record<
+          string,
+          {
+            level: number;
+            tests: Record<string, { level: number }>;
+          }
+        >
+      | undefined;
+    if (byDomain) {
+      for (const stats of Object.values(byDomain)) {
+        const ladderLevels: number[] = [];
+        for (const [testId, test] of Object.entries(stats.tests)) {
+          const measured = typeLevels[testId];
+          if (typeof measured !== 'number') continue;
+          test.level = Math.min(20, Math.max(1, measured * 2));
+          ladderLevels.push(test.level);
+        }
+        if (ladderLevels.length > 0) {
+          stats.level = Math.round(
+            ladderLevels.reduce((sum, value) => sum + value, 0) / ladderLevels.length,
+          );
+        }
+      }
+    }
+    return { ...base, extra: { ...(base.extra ?? {}), typeLevels, ...(byDomain ? { byDomain } : {}) } };
   },
 };

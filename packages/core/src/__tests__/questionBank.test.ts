@@ -133,7 +133,11 @@ describe('the adaptive first test (level check)', () => {
     expect(weak).toEqual([5, 4, 3, 2, 1, 1]);
   });
 
-  it('stores one result per skill area with that area’s final level', () => {
+  it('stores one result per skill area at the level measured for its question types', () => {
+    // Start a fresh first test, then drop quick maths one level (trial index 2).
+    const rng = createRng('score-test');
+    levelCheck.createRound(10, rng, 0);
+    levelCheck.onAnswer?.(2, false, 3000);
     const events = [
       makeTrialEvent(true, 1000, 800, { mixDomain: 'memory', mixGame: 'number-recall' }),
       makeTrialEvent(false, 2000, 3000, { mixDomain: 'memory', mixGame: 'number-recall' }),
@@ -142,10 +146,18 @@ describe('the adaptive first test (level check)', () => {
     const scored = levelCheck.score(events, { level: 1, levels: { memory: 9, logic: 12 } });
     const byDomain = scored.extra!.byDomain as Record<
       string,
-      { accuracy: number; trials: number; level: number; tests: Record<string, { trials: number }> }
+      {
+        accuracy: number;
+        trials: number;
+        level: number;
+        tests: Record<string, { trials: number; level: number }>;
+      }
     >;
-    expect(byDomain.memory).toMatchObject({ accuracy: 0.5, trials: 2, level: 9 });
-    expect(byDomain.logic).toMatchObject({ accuracy: 1, trials: 1, level: 12 });
-    expect(byDomain.logic!.tests['quick-maths']!.trials).toBe(1);
+    // Number Recall kept level 5 of 10 -> 10 of 20. Quick Maths fell to 4 -> 8.
+    expect(byDomain.memory).toMatchObject({ accuracy: 0.5, trials: 2, level: 10 });
+    expect(byDomain.memory!.tests['number-recall']!.level).toBe(10);
+    expect(byDomain.logic).toMatchObject({ accuracy: 1, trials: 1, level: 8 });
+    expect(byDomain.logic!.tests['quick-maths']).toMatchObject({ trials: 1, level: 8 });
+    expect(scored.extra!.typeLevels).toMatchObject({ 'number-recall': 5, 'quick-maths': 4 });
   });
 });

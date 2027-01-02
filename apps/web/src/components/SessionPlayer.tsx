@@ -435,7 +435,7 @@ export function SessionPlayer() {
                           {domainLabel(locale, a.domain as KnownDomain)}
                         </span>
                         <span style={{ color: colors.inkSoft }}>
-                          {pct}% · {tr('level')} {a.level}
+                          {pct}%{firstTestLevels ? '' : ` · ${tr('level')} ${a.level}`}
                         </span>
                       </div>
                       <div className="s15-skill-bar" aria-hidden="true">
