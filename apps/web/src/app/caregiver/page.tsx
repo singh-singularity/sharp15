@@ -1,13 +1,21 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { buildWeeklyReport, dailySeries } from '@sharp15/core';
+import {
+  buildWeeklyReport,
+  dailySeries,
+  domainScoreOf,
+  vectorSummary,
+  type AttemptRecord,
+  type Domain,
+} from '@sharp15/core';
 import {
   BigButton,
   Card,
   colors,
   domainLabel,
   layout,
+  vectorLabel,
   type KnownDomain,
   type Locale,
 } from '@sharp15/ui/web';
@@ -42,6 +50,35 @@ function CaregiverInner() {
   const series = useMemo(() => dailySeries(state.attempts, '7d', now), [state.attempts, now]);
   const chartData = series.map((point) => ({ label: dayLabel(point.date, locale), value: point.score }));
   const hasData = state.sessions.length > 0 || state.attempts.length > 0;
+
+  // Skills that improved: this week compared with the week before, in plain points.
+  const improved = useMemo(() => {
+    const weekAgo = now.getTime() - 7 * 86_400_000;
+    const twoWeeksAgo = now.getTime() - 14 * 86_400_000;
+    const groups = new Map<Domain, { recent: AttemptRecord[]; before: AttemptRecord[] }>();
+    for (const a of state.attempts) {
+      const t = Date.parse(a.completedAt);
+      if (!Number.isFinite(t) || t > now.getTime() + 60_000 || t < twoWeeksAgo) continue;
+      const cur = groups.get(a.domain) ?? { recent: [], before: [] };
+      if (t >= weekAgo) cur.recent.push(a);
+      else cur.before.push(a);
+      groups.set(a.domain, cur);
+    }
+    const avg = (list: AttemptRecord[]) =>
+      domainScoreOf(
+        list.reduce((s, a) => s + a.accuracy, 0) / list.length,
+        list.reduce((s, a) => s + a.level, 0) / list.length,
+      );
+    const out: Array<{ domain: Domain; delta: number }> = [];
+    for (const [domain, group] of groups) {
+      if (group.recent.length === 0 || group.before.length === 0) continue;
+      const delta = Math.round(avg(group.recent) - avg(group.before));
+      if (delta > 0) out.push({ domain, delta });
+    }
+    return out.sort((a, b) => b.delta - a.delta);
+  }, [state.attempts, now]);
+
+  const focus = useMemo(() => vectorSummary(state.attempts, now).focus, [state.attempts, now]);
 
   if (!ok) {
     return (
@@ -123,6 +160,39 @@ function CaregiverInner() {
             </>
           )}
         </Card>
+
+        {hasData ? (
+          <Card testId="family-next" style={{ marginBottom: layout.spacing.md }}>
+            <h2 style={{ fontSize: 26 }}>{tr('habitTitle')}</h2>
+            <p data-testid="habit-line" style={{ fontSize: 22 }}>
+              {report.daysUsed >= 4
+                ? `🌼 ${tr('habitGood', { n: report.daysUsed })}`
+                : `🌱 ${tr('habitLow', { n: report.daysUsed })}`}
+            </p>
+            <h2 style={{ fontSize: 26 }}>{tr('improvedTitle')}</h2>
+            {improved.length > 0 ? (
+              <ul style={{ marginBottom: 8 }}>
+                {improved.map((item) => (
+                  <li key={item.domain} style={{ fontSize: 22 }}>
+                    📈 {tr('improvedLine', {
+                      skill: domainLabel(locale, item.domain as KnownDomain),
+                      n: item.delta,
+                    })}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p style={{ fontSize: 22 }}>{tr('noImproved')}</p>
+            )}
+            <h2 style={{ fontSize: 26 }}>{tr('nextStepTitle')}</h2>
+            <p data-testid="next-step" style={{ fontSize: 22, marginBottom: 0 }}>
+              🌱{' '}
+              {focus
+                ? tr('nextStepBody', { skill: vectorLabel(locale, focus) })
+                : tr('nextStepStart')}
+            </p>
+          </Card>
+        ) : null}
 
         <Card style={{ marginBottom: layout.spacing.md }}>
           <h2 style={{ fontSize: 26 }}>{tr('inviteCreate')}</h2>

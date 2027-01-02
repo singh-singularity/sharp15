@@ -50,6 +50,8 @@ export function Onboarding() {
   const [anchor, setAnchor] = useState<RoutineAnchor | null>(null);
   const [anchorText, setAnchorText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [nameError, setNameError] = useState(false);
+  const [ageError, setAgeError] = useState(false);
 
   // The new profile is not saved yet, so onboarding uses the chosen language
   // straight away. Choosing Hindi on the language screen changes every text.
@@ -84,8 +86,29 @@ export function Onboarding() {
         : {}),
       ...(gender ? { gender } : {}),
     };
-    // The name is the key in the Sheet: a returning name brings back its progress.
-    await claimName(cleanName, profile);
+    // The name is the key in the Sheet. Age is the second check: same name with
+    // another age is another person, so we ask for a fuller name.
+    const result = await claimName(cleanName, profile);
+    if (result === 'collision') {
+      setBusy(false);
+      setNameError(true);
+      setStep(0);
+    }
+  };
+
+  const validAge = () => {
+    const n = Number(age.trim());
+    return Number.isInteger(n) && n >= 18 && n <= 110;
+  };
+
+  const goNext = () => {
+    if (step === 1 && !validAge()) {
+      setAgeError(true);
+      return;
+    }
+    setAgeError(false);
+    setNameError(false);
+    setStep(step + 1);
   };
 
   const titles: StringKey[] = [
@@ -167,12 +190,32 @@ export function Onboarding() {
               id="s15-name"
               data-testid="name-input"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameError(false);
+              }}
               placeholder={tr('namePlaceholder')}
               autoComplete="given-name"
               maxLength={40}
+              aria-describedby={nameError ? 's15-name-error' : undefined}
               style={{ fontSize: 24 }}
             />
+            {nameError ? (
+              <p
+                id="s15-name-error"
+                role="alert"
+                data-testid="name-taken"
+                style={{
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: colors.coral,
+                  marginTop: 10,
+                  marginBottom: 0,
+                }}
+              >
+                {tr('nameTakenHelp')}
+              </p>
+            ) : null}
             <p className="s15-muted" style={{ fontSize: 20, marginTop: 10, marginBottom: 0 }}>
               {tr('nameHint')}
             </p>
@@ -188,12 +231,30 @@ export function Onboarding() {
               id="s15-age"
               data-testid="age-input"
               value={age}
-              onChange={(e) => setAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+              onChange={(e) => {
+                setAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3));
+                setAgeError(false);
+              }}
               placeholder={tr('agePlaceholder')}
               inputMode="numeric"
               autoComplete="off"
               style={{ fontSize: 24 }}
             />
+            {ageError ? (
+              <p
+                role="alert"
+                data-testid="age-error"
+                style={{
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: colors.coral,
+                  marginTop: 10,
+                  marginBottom: 0,
+                }}
+              >
+                {tr('ageNeed')}
+              </p>
+            ) : null}
             <p style={{ fontSize: 22, fontWeight: 700, marginTop: 18, marginBottom: 8 }}>
               {tr('genderQuestion')}
             </p>
@@ -363,7 +424,7 @@ export function Onboarding() {
         {step < TOTAL_STEPS - 1 ? (
           <BigButton
             label={tr('next')}
-            onClick={() => setStep(step + 1)}
+            onClick={goNext}
             fullWidth
             testId="onboarding-next"
           />

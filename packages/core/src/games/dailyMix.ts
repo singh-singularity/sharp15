@@ -532,5 +532,11 @@ export const levelCheck: GameDefinition<any> = {
     if (entry.kind !== 'bank') return;
     recordTypeAnswer(entry.typeId, correct, reactionMs);
   },
-  score: scoreMixed,
+  score(events, meta) {
+    const base = scoreMixed(events, meta);
+    // Final level for each question type, so the result screen can show them.
+    const typeLevels: Record<string, number> = {};
+    for (const [typeId, state] of levelCheckState) typeLevels[typeId] = state.level;
+    return { ...base, extra: { ...(base.extra ?? {}), typeLevels } };
+  },
 };

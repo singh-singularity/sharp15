@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { LanguageToggle, colors, layout } from '@sharp15/ui/web';
 import { AppProvider, useApp } from '@/components/AppContext';
 import { GoogleAccount } from '@/components/GoogleAccount';
@@ -14,7 +15,12 @@ const FEATURES = [
 ] as const;
 
 function LandingInner() {
-  const { locale, tr, updateProfile } = useApp();
+  const router = useRouter();
+  const { locale, tr, updateProfile, startDemo } = useApp();
+  const openDemo = async () => {
+    await startDemo();
+    router.push('/play');
+  };
   return (
     <main data-testid="landing" className="s15-page" style={{ paddingTop: 24, paddingBottom: 64 }}>
       <header
@@ -74,6 +80,27 @@ function LandingInner() {
               >
                 ▶ {tr('landingCta')}
               </Link>
+              <button
+                type="button"
+                onClick={() => void openDemo()}
+                data-testid="landing-demo"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: layout.minButtonHeight,
+                  padding: '12px 24px',
+                  borderRadius: layout.radius,
+                  border: '2px solid rgba(255,255,255,0.55)',
+                  background: 'rgba(255,255,255,0.1)',
+                  color: '#ffffff',
+                  fontSize: 22,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                ✨ {tr('landingDemo')}
+              </button>
               <Link
                 href="/caregiver"
                 style={{

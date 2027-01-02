@@ -18,6 +18,7 @@ import {
 import { t, type Locale, type StringKey } from '@sharp15/ui';
 import type { AttemptRecord, HearingCheckRecord, SessionRecord, UserProfile } from '@sharp15/core';
 import {
+  DEFAULT_PROFILE,
   emptyState,
   exportState,
   loadState,
@@ -84,7 +85,9 @@ interface AppContextValue {
    * Finish setup under a name. The name is the key in the Sheet: a returning
    * name loads the old row ('loaded'), a new name saves the new profile ('new').
    */
-  claimName: (name: string, profile: UserProfile) => Promise<'new' | 'loaded'>;
+  claimName: (name: string, profile: UserProfile) => Promise<'new' | 'loaded' | 'collision'>;
+  /** Fill the app with a sample week so a demo is ready in one tap. Not saved to the server. */
+  startDemo: () => Promise<void>;
   /** True when Supabase sign-in values are set at build time. */
   authAvailable: boolean;
   /** The signed-in Google user, or null. */
@@ -276,18 +279,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
-  const claimName = useCallback(async (rawName: string, profile: UserProfile): Promise<'new' | 'loaded'> => {
+  const claimName = useCallback(async (rawName: string, profile: UserProfile): Promise<'new' | 'loaded' | 'collision'> => {
     const clean = rawName.trim();
     const code = nameToCode(clean) ?? getDeviceCode();
-    hydratedRef.current = false;
-    setDeviceCode(code);
-    setDeviceCodeState(code);
-    setCloudStatus('idle');
     if (backupAvailable) {
-      setBackupStatus('saving');
       const remote = await fetchRemote(code);
       if (remote && hasProgress(remote.state) && remote.state.profile?.onboarded) {
+        // Age is the second check. Same name with another age is another person.
+        const oldAge = remote.state.profile.age;
+        if (profile.age && oldAge && profile.age !== oldAge) return 'collision';
         const next: AppState = { ...emptyState(), ...remote.state, version: 1 };
+        setDeviceCode(code);
+        setDeviceCodeState(code);
+        setCloudStatus('idle');
+        hydratedRef.current = false;
         setLocalUpdatedAt(remote.updatedAt);
         hadProgressRef.current = true;
         setState(next);
@@ -297,6 +302,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return 'loaded';
       }
     }
+    setDeviceCode(code);
+    setDeviceCodeState(code);
+    setCloudStatus('idle');
+    hydratedRef.current = false;
     const next: AppState = { ...emptyState(), profile: { ...profile, name: clean } };
     hadProgressRef.current = true;
     setLocalUpdatedAt(Date.now());
@@ -305,6 +314,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBackupStatus(backupAvailable ? 'saving' : 'idle');
     hydratedRef.current = true;
     return 'new';
+  }, []);
+
+  const startDemo = useCallback(async () => {
+    const { buildDemoWeek } = await import('@/lib/demo');
+    const { attempts, sessions } = buildDemoWeek();
+    const name = 'Demo';
+    const savedLocale = loadState().profile?.locale === 'hi' ? 'hi' : 'en';
+    const profile: UserProfile = {
+      ...DEFAULT_PROFILE,
+      name,
+      locale: savedLocale,
+      age: 68,
+      gender: 'woman',
+      onboarded: true,
+      routineAnchor: 'chai',
+      createdAt: new Date().toISOString(),
+    };
+    const next: AppState = {
+      ...emptyState(),
+      profile,
+      attempts,
+      sessions,
+      points: attempts.length * 10,
+    };
+    // A demo is sample data only. It stays in this browser and is never uploaded.
+    hydratedRef.current = false;
+    setState(next);
+    saveState(next);
   }, []);
 
   const restoreFromCode = useCallback(async (raw: string): Promise<RestoreResult> => {
@@ -465,6 +502,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       backupStatus,
       restoreFromCode,
       claimName,
+      startDemo,
       authAvailable: cloudAvailable,
       authUser,
       cloudStatus,
@@ -495,6 +533,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       backupStatus,
       restoreFromCode,
       claimName,
+      startDemo,
       authUser,
       cloudStatus,
       signInGoogle,

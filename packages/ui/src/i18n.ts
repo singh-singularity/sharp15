@@ -172,6 +172,9 @@ export const en = {
   whatsYourName: 'What should we call you?',
   namePlaceholder: 'Your name',
   nameHint: 'Use your own name. It saves your progress and brings it back on another device.',
+  nameTakenHelp:
+    'Another person uses this name. Add your last name or initial, for example "Asha S".',
+  ageNeed: 'Type your age in years, from 18 to 110.',
   aboutYouTitle: 'A little about you',
   aboutYouBody: 'Your age helps us set a fair starting level. You can skip any question.',
   ageQuestion: 'How old are you?',
@@ -180,7 +183,7 @@ export const en = {
   genderWoman: 'Woman',
   genderMan: 'Man',
   genderOther: 'Prefer not to say',
-  aboutYouHint: 'This is optional. It stays private.',
+  aboutYouHint: 'Your age lets us tell two people with the same name apart. It stays private.',
   languageQuestion: 'Which language do you like?',
   textSizeQuestion: 'How big should the text be?',
   textSizeNormal: 'Normal',
@@ -309,6 +312,15 @@ export const en = {
   averageScore: 'Average score',
   skills: 'Skill areas',
   demoNote: 'Demo: invites are stored on this device until Supabase is connected.',
+  habitTitle: 'Practice habit',
+  habitGood: 'Great habit: played on {n} of the last 7 days.',
+  habitLow: 'Played on {n} of the last 7 days. A short session each day helps.',
+  improvedTitle: 'Skills that improved',
+  improvedLine: '{skill}: up {n} points from last week.',
+  noImproved: 'No change yet from last week. Keep playing a little each day.',
+  nextStepTitle: 'One simple next step',
+  nextStepBody: 'Tomorrow, give a little more time to {skill}. A short session is enough.',
+  nextStepStart: 'Start with one full session this week. It takes about 15 minutes.',
 
   landingBadge: 'Made for 40+ · Hindi & English',
   landingWhyTitle: 'Why Gerijoy?',
@@ -316,6 +328,8 @@ export const en = {
   landingLead:
     'A 15-minute daily session of memory, speed, words, numbers and hand games for adults 40–80. One tap to start, a flame to keep alive, in Hindi or English.',
   landingCta: "Start today's session",
+  landingDemo: 'See a demo',
+  landingDemoNote: 'Opens a sample week with no setup.',
   landingCaregiver: 'Family view',
   landingHonest:
     'Gerijoy is a friendly brain-fitness activity. It is not medicine. Gerijoy does not prevent, treat or diagnose dementia, hearing loss or any other condition.',
@@ -341,6 +355,10 @@ export const en = {
   privacyBody4: 'You can export or delete all of your data in Settings at any time.',
   privacyBody5:
     'Gerijoy never claims to prevent, treat or diagnose dementia, hearing loss or any other condition.',
+
+  firstLevelsTitle: 'Your starting levels',
+  firstLevelsBody:
+    'Gerijoy starts each question type at your level. Right answers make it a little harder, and a miss makes it easier.',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -512,6 +530,9 @@ export const hi: Record<StringKey, string> = {
   whatsYourName: 'हम आपको क्या बुलाएँ?',
   namePlaceholder: 'आपका नाम',
   nameHint: 'अपना ही नाम लिखिए। इसी नाम से आपकी प्रगति सेव होती है और दूसरे डिवाइस पर वापस आती है।',
+  nameTakenHelp:
+    'यह नाम किसी और के लिए सेव है। अपना पूरा नाम या नाम का पहला अक्षर जोड़िए, जैसे "आशा एस".',
+  ageNeed: 'अपनी उम्र सालों में लिखिए, 18 से 110 तक।',
   aboutYouTitle: 'आपके बारे में थोड़ा',
   aboutYouBody: 'आपकी उम्र से हम सही शुरुआती स्तर तय करते हैं। कोई भी सवाल छोड़ सकते हैं।',
   ageQuestion: 'आपकी उम्र कितनी है?',
@@ -520,7 +541,7 @@ export const hi: Record<StringKey, string> = {
   genderWoman: 'महिला',
   genderMan: 'पुरुष',
   genderOther: 'नहीं बताना चाहते',
-  aboutYouHint: 'यह ज़रूरी नहीं है। यह निजी रहता है।',
+  aboutYouHint: 'उम्र से हम एक ही नाम वाले दो लोगों को अलग पहचानते हैं। यह निजी रहता है।',
   languageQuestion: 'आपको कौन-सी भाषा पसंद है?',
   textSizeQuestion: 'अक्षर कितने बड़े हों?',
   textSizeNormal: 'सामान्य',
@@ -648,12 +669,23 @@ export const hi: Record<StringKey, string> = {
   averageScore: 'औसत अंक',
   skills: 'कौशल क्षेत्र',
   demoNote: 'डेमो: Supabase जुड़ने तक न्योते इसी डिवाइस पर रहते हैं।',
+  habitTitle: 'रोज़ की आदत',
+  habitGood: 'बढ़िया आदत: पिछले 7 दिनों में {n} दिन खेला।',
+  habitLow: 'पिछले 7 दिनों में {n} दिन खेला। रोज़ थोड़ा खेलना मदद करता है।',
+  improvedTitle: 'जिन कौशलों में सुधार हुआ',
+  improvedLine: '{skill}: पिछले हफ़्ते से {n} अंक ऊपर।',
+  noImproved: 'पिछले हफ़्ते से अभी कोई बदलाव नहीं। रोज़ थोड़ा खेलते रहिए।',
+  nextStepTitle: 'अगला आसान कदम',
+  nextStepBody: 'कल {skill} पर थोड़ा ज़्यादा समय दीजिए। एक छोटा सत्र भी काफ़ी है।',
+  nextStepStart: 'इस हफ़्ते एक पूरा सत्र खेलिए। इसमें लगभग 15 मिनट लगते हैं।',
 
   landingBadge: '40+ के लिए · हिंदी और अंग्रेज़ी',
   landingWhyTitle: 'Gerijoy क्यों?',
   landingHeadline: 'हर सुबह, आनंद से और तेज़।',
   landingLead: '40 से 80 साल के वयस्कों के लिए याददाश्त, रफ़्तार, शब्द, हिसाब और हाथों के खेलों का 15 मिनट का रोज़ का सत्र। एक दबाकर शुरुआत, जलती रहने वाली लौ, हिंदी या अंग्रेज़ी में।',
   landingCta: 'आज का सत्र शुरू कीजिए',
+  landingDemo: 'डेमो देखिए',
+  landingDemoNote: 'बिना सेटअप एक नमूना हफ़्ता खुलता है।',
   landingCaregiver: 'परिवार का दृश्य',
   landingHonest:
     'Gerijoy एक हल्का दिमाग़ी व्यायाम है। यह दवा नहीं है। Gerijoy डिमेंशिया, सुनने की कमी या किसी भी बीमारी को रोकने, ठीक करने या पहचानने का दावा नहीं करता।',
@@ -675,6 +707,10 @@ export const hi: Record<StringKey, string> = {
   privacyBody3: 'हम अंक, स्तर, समय और चुने हुए शब्द सेव करते हैं, ताकि आप अपनी प्रगति देख सकें।',
   privacyBody4: 'आप सेटिंग में कभी भी अपना सारा डेटा डाउनलोड या मिटा सकते हैं।',
   privacyBody5: 'Gerijoy डिमेंशिया, सुनने की कमी या किसी भी बीमारी को रोकने, ठीक करने या पहचानने का दावा कभी नहीं करता।',
+
+  firstLevelsTitle: 'आपके शुरुआती स्तर',
+  firstLevelsBody:
+    'Gerijoy हर तरह के सवाल आपके स्तर पर शुरू करता है। सही जवाब से सवाल थोड़ा कठिन, और गलत जवाब से आसान होता है।',
 };
 
 export const strings: Record<Locale, Record<StringKey, string>> = { en, hi };

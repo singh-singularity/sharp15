@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  BANK_TYPES,
   SAFETY_CARD,
   domainScoreOf,
   getGame,
@@ -113,6 +114,12 @@ export function SessionPlayer() {
     [state.attempts, localAttempts],
   );
   const recapStreak = useMemo(() => streakState(state.sessions, new Date()), [state.sessions]);
+  // First-test result: one level per question type, shown after the test.
+  const firstTestLevels = useMemo(() => {
+    const found = localAttempts.find((a) => a.gameId === 'level-check');
+    const levels = found?.extra?.typeLevels;
+    return levels && typeof levels === 'object' ? (levels as Record<string, number>) : null;
+  }, [localAttempts]);
 
   const shareResult = useCallback(() => {
     const line = tr('shareLine', {
@@ -171,6 +178,8 @@ export function SessionPlayer() {
       const current = p.steps[stepIndex];
       if (!current) return;
       const completedAt = new Date().toISOString();
+      const typeLevels = result.extra?.typeLevels as Record<string, number> | undefined;
+      const isFirstTest = current.gameId === 'level-check';
       const makeRecord = (
         domain: Domain,
         accuracy: number,
@@ -192,6 +201,7 @@ export function SessionPlayer() {
           step: current.kind,
           mixed: true,
           ...(tests && Object.keys(tests).length > 0 ? { tests } : {}),
+          ...(isFirstTest && typeLevels ? { typeLevels } : {}),
         },
       });
       const byDomain = result.extra?.byDomain as
@@ -377,6 +387,41 @@ export function SessionPlayer() {
                 ) : null}
               </div>
             </Card>
+            {firstTestLevels ? (
+              <Card testId="first-levels" style={{ marginBottom: layout.spacing.md }}>
+                <h2 style={{ fontSize: 26 }}>🌟 {tr('firstLevelsTitle')}</h2>
+                <p style={{ fontSize: 21 }}>{tr('firstLevelsBody')}</p>
+                <ul
+                  style={{
+                    listStyle: 'none',
+                    padding: 0,
+                    margin: 0,
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                    gap: 12,
+                  }}
+                >
+                  {BANK_TYPES.map((type) => {
+                    const level = firstTestLevels[type.id];
+                    if (typeof level !== 'number') return null;
+                    const pct = Math.round((level / 10) * 100);
+                    return (
+                      <li key={type.id} data-testid={`first-level-${type.id}`} style={{ fontSize: 22 }}>
+                        <div className="s15-row" style={{ justifyContent: 'space-between', gap: 8 }}>
+                          <span style={{ fontWeight: 700 }}>{type.title[locale]}</span>
+                          <span style={{ color: colors.teal, fontWeight: 800 }}>
+                            {tr('level')} {level} / 10
+                          </span>
+                        </div>
+                        <div className="s15-skill-bar" aria-hidden="true">
+                          <div className="s15-skill-fill" style={{ width: `${pct}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            ) : null}
             <Card style={{ marginBottom: layout.spacing.md }}>
               <h2 style={{ fontSize: 24 }}>{tr('playedGames')}</h2>
               <ul style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingLeft: 0, listStyle: 'none' }}>

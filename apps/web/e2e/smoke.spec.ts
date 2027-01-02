@@ -239,15 +239,58 @@ test('name is the key: the same name on a new browser brings the old profile bac
     timeout: 15_000,
   });
 
-  // A fresh browser sets up with the same name but a different age.
+  // A fresh browser sets up with the same name and the same age.
   const other = await browser.newContext();
   const page2 = await other.newPage();
   await page2.goto('/play');
-  await finishOnboarding(page2, 'Kamala Sheet', undefined, '31');
+  await finishOnboarding(page2, 'Kamala Sheet', undefined, '64');
   await expect(page2.getByText('Namaste, Kamala Sheet')).toBeVisible();
   const loaded = await page2.evaluate(() => JSON.parse(window.localStorage.getItem('sharp15.v1') ?? '{}'));
   expect(loaded.profile.age).toBe(64);
   await other.close();
+});
+
+test('same name with another age is treated as another person and asks for a fuller name', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/play');
+  await finishOnboarding(page, 'Asha Kumar', undefined, '64');
+  await expect(page.getByText('Namaste, Asha Kumar')).toBeVisible();
+  await page.goto('/settings');
+  await expect(page.getByTestId('backup-status')).toContainText(/Saved on the server/i, {
+    timeout: 15_000,
+  });
+
+  const other = await browser.newContext();
+  const page2 = await other.newPage();
+  await page2.goto('/play');
+  await finishOnboarding(page2, 'Asha Kumar', undefined, '31');
+  // The setup stays on the name step and explains what to do.
+  await expect(page2.getByTestId('name-taken')).toContainText(/Add your last name or initial/i);
+  await expect(page2.getByTestId('name-input')).toBeVisible();
+  const local = await page2.evaluate(() => window.localStorage.getItem('sharp15.v1'));
+  expect(local ?? '').not.toContain('"onboarded":true');
+  await other.close();
+});
+
+test('one-tap demo fills home and family view with a sample week', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('landing-demo').click();
+  await expect(page.getByText('Namaste, Demo')).toBeVisible();
+  await expect(page.getByTestId('streak')).toContainText('6');
+  await page.goto('/caregiver');
+  await expect(page.getByTestId('habit-line')).toBeVisible();
+  await expect(page.getByTestId('next-step')).toBeVisible();
+});
+
+test('age is required before setup continues', async ({ page }) => {
+  await page.goto('/play');
+  await page.getByTestId('name-input').fill('Meera');
+  await page.getByTestId('onboarding-next').click();
+  await page.getByTestId('onboarding-next').click();
+  await expect(page.getByTestId('age-error')).toBeVisible();
+  await expect(page.getByTestId('age-input')).toBeVisible();
 });
 
 test('pages fit a small phone screen without sideways scrolling', async ({ page }) => {
